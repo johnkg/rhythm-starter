@@ -61,6 +61,12 @@ public class PauseMenu : MonoBehaviour
         countdown = -1f;
     }
 
+    /// Pause button for touch screens. Does nothing if already paused (resume goes through the buttons).
+    public void RequestPause()
+    {
+        if (!paused) Pause();
+    }
+
     void BeginResume()
     {
         if (countdown < 0f) countdown = countdownSec;
@@ -94,10 +100,6 @@ public class PauseMenu : MonoBehaviour
         if (countdown < 0f)
         {
             GUILayout.Label("PAUSED", big);
-            GUILayout.Space(20);
-            GUILayout.Label("Enter = resume", mid);
-            GUILayout.Label("R = restart", mid);
-            GUILayout.Label("Q = song select", mid);
         }
         else
         {
@@ -105,5 +107,15 @@ public class PauseMenu : MonoBehaviour
             GUILayout.Label(Mathf.CeilToInt(countdown).ToString(), big);
         }
         GUILayout.EndArea();
+
+        if (countdown < 0f)
+        {
+            // Buttons work with mouse and touch. Keys still work too: Enter, R, Q.
+            var btn = new GUIStyle(GUI.skin.button) { fontSize = 32 };
+            float bw = r.width * 0.8f, bh = r.height * 0.16f, bx = r.x + (r.width - bw) * 0.5f, by = r.y + r.height * 0.34f;
+            if (GUI.Button(new Rect(bx, by, bw, bh), "Resume  (Enter)", btn)) BeginResume();
+            if (GUI.Button(new Rect(bx, by + bh * 1.2f, bw, bh), "Restart  (R)", btn)) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            if (GUI.Button(new Rect(bx, by + bh * 2.4f, bw, bh), "Song select  (Q)", btn)) SceneManager.LoadScene(GameSession.MenuScene);
+        }
     }
 }

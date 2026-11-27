@@ -206,6 +206,8 @@ public static class RhythmSetup
         var pause = go.AddComponent<PauseMenu>();
         var effects = go.AddComponent<HitEffects>();
         var tapSound = go.AddComponent<TapSound>();
+        var touch = go.AddComponent<TouchControls>();
+        var overlay = go.AddComponent<TimingOverlay>();
 
         SetRef(spawner, "notePrefab", notePrefab);
         SetRef(judge, "spawner", spawner);
@@ -218,6 +220,10 @@ public static class RhythmSetup
         SetRef(effects, "judge", judge);
         SetRef(effects, "spawner", spawner);
         SetRef(tapSound, "judge", judge);
+        SetRef(touch, "judge", judge);
+        SetRef(touch, "spawner", spawner);
+        SetRef(touch, "pause", pause);
+        SetRef(overlay, "judge", judge);
 
         return Save(scene, GameSession.GameScene);
     }

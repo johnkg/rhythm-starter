@@ -56,12 +56,12 @@ static class JudgeTests
         Action<double, Action> At = (t, a) => ev.Add(new KeyValuePair<double, Action>(t, a));
         At(0.50, () => Call(j, "OnPress", 0, 0.50));      // ghost tap, far from any note
         At(0.55, () => Call(j, "OnRelease", 0, 0.55));
-        At(2.010, () => Call(j, "OnPress", 0, 2.010));    // perfect
+        At(2.010, () => j.PressLane(0, 2.010));    // perfect
         At(2.570, () => Call(j, "OnPress", 0, 2.570));    // great
         At(3.110, () => Call(j, "OnPress", 0, 3.110));    // good
         // 3.5 no press -> miss
         At(5.000, () => Call(j, "OnPress", 2, 5.000));    // hold, perfect head
-        At(6.000, () => Call(j, "OnRelease", 2, 6.000));  // held to end -> bonus
+        At(6.000, () => j.ReleaseLane(2, 6.000));  // held to end -> bonus
         At(7.000, () => Call(j, "OnPress", 1, 7.000));
         At(7.500, () => Call(j, "OnRelease", 1, 7.500));  // early -> drop
         At(9.000, () => Call(j, "OnPress", 2, 9.000));    // never released, auto complete at 10.0
@@ -90,6 +90,10 @@ static class JudgeTests
         Check("combo", j.Combo, 0);
         Check("allDone", j.AllNotesDone, true);
         Check("accuracy", Math.Round(j.Accuracy, 3), 0.575);
+        // Stats: 6 hits (perfect heads at +10/0/0/0 ms, great +70, good +110). Misses are not recorded.
+        Check("stats.count", j.Stats.Count, 6);
+        Check("stats.mean", Math.Round(j.Stats.MeanMs, 1), 31.7);
+        Check("stats.late", j.Stats.Late, 3);   // the other three are exactly on time
         Check("hComplete.resolved", hComplete.resolved, true);
         Check("hDrop.resolved", hDrop.resolved, true);
         Check("hAuto.holding", hAuto.holding, false);

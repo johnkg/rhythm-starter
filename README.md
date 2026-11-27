@@ -39,6 +39,8 @@ Songs without an audio file stay silent. Volume is in Settings (0 = off).
 - `PauseMenu` (assign Judge + ResultsScreen)
 - `HitEffects` (assign Judge + NoteSpawner): lane glow, grade popups, combo counter
 - `TapSound` (assign Judge): click on every hit. Miss is silent. Pitch: Perfect highest, Good lowest
+- `TouchControls` (assign Judge + NoteSpawner + PauseMenu): touchscreen play, see Touch controls
+- `TimingOverlay` (assign Judge): F3 stats overlay, see Hit stats and F3 overlay
 
 The menu also adds lane strips and a hit line at y = -3, and a camera sized to fit.
 Play keys: **D F J K** (rebindable) or gamepad d-pad / face buttons. Esc = pause.
@@ -64,6 +66,25 @@ Set the clip to **Load Type = Decompress On Load**, short length, to keep latenc
 It plays when the hit is judged, so it is as accurate as your input timing, but Unity audio output has its own
 delay (DSP buffer). Test in a real build with DSP Buffer Size = Best Latency. If the click feels late,
 that delay is the cause, and calibration (audio offset) does not fix a sound that plays on press.
+
+## Touch controls
+- Game: put a finger on the playfield, the nearest lane is pressed; lift to release. A finger keeps its lane when it slides, so holds work.
+  Multi-touch works (several lanes at once). Fingers anywhere on the screen count, the lane is picked by horizontal position.
+- Timing: `TouchControls` feeds `Judge.PressLane/ReleaseLane` with the Input System touch event time, same path as keys.
+- Pause: square button top-right (always shown on web, on desktop after the first touch). Pause, results and song select have buttons.
+- Song select: tap a song to select it, tap it again (or Play) to start. Calibrate and Settings are buttons. Calibration has Back / Retry buttons; tap along as before.
+- Not touch-ready: the Settings screen (arrow keys, key rebinding) and the chart recorder.
+- Phone browsers: play in landscape. The first tap unlocks audio (browser rule).
+- Not verified on a real device: IMGUI buttons from touch in the web build, touch event timestamps, multi-touch on the web.
+
+## Hit stats and F3 overlay
+- F3 toggles an overlay in the Game scene (touch: small STATS button, bottom-right): FPS and worst frame in the last second,
+  which clock is used (audio position on web), clock resets / rejected spikes, and your hits: mean offset, spread (sd), UR (sd x 10),
+  early / late counts, a 13-bar histogram (20 ms per bar, centre = on time) and the last 8 hits.
+- Misses have no delta and are not in the numbers. Logic: `HitStats` (tested), data comes from `Judge.Stats`.
+- Results screen shows the same summary. With 20+ hits and an average of 10 ms or more off, it suggests an audio offset
+  (hitting late = raise the offset, same sign as Calibration).
+- Use it on the web build to see how the browser behaves, and compare with a desktop build.
 
 ## Pause
 
@@ -216,7 +237,7 @@ Handled for web:
 - Keyboard events may only be seen once per frame, so press timing could be limited to frame rate (~16 ms at 60 fps). Not verified.
 - Calibration and the offsets in Settings help with a steady delay, not with jitter.
 - Audio only starts after the first click or key press (browser rule). The first song preview may stay silent until then.
-- No touch controls yet. Keyboard and gamepad (browser Gamepad API) work through the Input System.
+- Touch works on phones and tablets (see Touch controls). Keyboard and gamepad (browser Gamepad API) work through the Input System.
 - A public web build is distribution. Only use music you have rights to.
 - Size: keep the audio small (compressed). Large clips make slow loads and can run into browser memory limits.
 

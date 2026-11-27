@@ -103,16 +103,30 @@ public class SongSelect : MonoBehaviour
             return;
         }
 
+        // Rows are buttons: tap a song to select it, tap the selected one to play. Keys work as before.
+        float rowH = Mathf.Max(50f, Screen.height * 0.08f);
+        row.alignment = TextAnchor.MiddleLeft;
         for (int i = 0; i < list.songs.Count; i++)
         {
             var s = list.songs[i];
             int best = PlayerPrefs.GetInt(GameSession.BestKey(s.id), 0);
             GUI.color = i == index ? Color.yellow : Color.white;
             string cursor = i == index ? "> " : "   ";
-            GUI.Label(new Rect(40, 110 + i * 50, 1600, 50),
-                $"{cursor}{s.title} - {s.artist}    Lv {s.level}    {s.bpm:0} BPM    Best {best}", row);
+            string text = $"{cursor}{s.title} - {s.artist}    Lv {s.level}    {s.bpm:0} BPM    Best {best}";
+            if (GUI.Button(new Rect(40, 110 + i * rowH, Screen.width - 80, rowH - 6f), text, row))
+            {
+                if (i == index) Play();
+                else { index = i; RequestPreview(); }
+            }
         }
         GUI.color = Color.white;
+
+        // Touch / mouse buttons for the keyboard shortcuts.
+        float bh = Mathf.Max(50f, Screen.height * 0.08f), bw = Screen.width * 0.28f, by = Screen.height - bh * 2.3f;
+        var btn = new GUIStyle(GUI.skin.button) { fontSize = 30 };
+        if (GUI.Button(new Rect(40, by, bw, bh), "Play", btn)) Play();
+        if (GUI.Button(new Rect(40 + bw + 20, by, bw, bh), "Calibrate", btn)) SceneManager.LoadScene(GameSession.CalibrationScene);
+        if (GUI.Button(new Rect(40 + (bw + 20) * 2, by, bw, bh), "Settings", btn)) SceneManager.LoadScene(GameSession.SettingsScene);
 
         GUI.Label(new Rect(40, Screen.height - 60, 1600, 50),
             Hint, row);

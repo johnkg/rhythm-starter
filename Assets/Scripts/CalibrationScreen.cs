@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 /// Metronome calibration. Plays clicks, player taps along, we measure average
 /// (tap time - click time) and save it as the audio offset.
@@ -127,6 +128,12 @@ public class CalibrationScreen : MonoBehaviour
 
     void OnGUI()
     {
+        // Back and Retry buttons so calibration works on a touchscreen. R still works.
+        float bh = Mathf.Max(50f, Screen.height * 0.08f), bw = 220f;
+        var btn = new GUIStyle(GUI.skin.button) { fontSize = 28 };
+        if (GUI.Button(new Rect(Screen.width - bw - 20f, 20f, bw, bh), "Back", btn)) SceneManager.LoadScene(GameSession.MenuScene);
+        if (GUI.Button(new Rect(Screen.width - bw - 20f, 20f + bh * 1.2f, bw, bh), "Retry  (R)", btn)) StartRun();
+
         GUI.skin.label.fontSize = 28;
         if (!done)
         {

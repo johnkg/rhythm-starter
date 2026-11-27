@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(mktemp -d)"
 S="$ROOT/Assets/Scripts"
 T="$ROOT/Tools/LogicTests"
-CORE="$S/Judge.cs $S/NoteSpawner.cs $S/NoteView.cs $S/ChartData.cs $S/Conductor.cs $S/AudioTimeline.cs $S/SmoothClock.cs $S/GameSettings.cs $S/KeyBindings.cs"
+CORE="$S/Judge.cs $S/HitStats.cs $S/NoteSpawner.cs $S/NoteView.cs $S/ChartData.cs $S/Conductor.cs $S/AudioTimeline.cs $S/SmoothClock.cs $S/GameSettings.cs $S/KeyBindings.cs"
 
 echo "== compile every runtime script against stubs (catches typos and type errors)"
 mcs -target:library -warn:2 -out:"$OUT/all.dll" "$T/UnityStubs.cs" "$S"/*.cs
@@ -52,3 +52,11 @@ mono "$OUT/smooth.exe"
 echo "== Audio timeline tests"
 mcs -out:"$OUT/timeline.exe" "$T/UnityStubs.cs" "$T/TimelineTests.cs" "$S/AudioTimeline.cs" "$S/SmoothClock.cs"
 mono "$OUT/timeline.exe"
+
+echo "== Hit stats tests"
+mcs -out:"$OUT/hitstats.exe" "$T/HitStatsTests.cs" "$S/HitStats.cs"
+mono "$OUT/hitstats.exe"
+
+echo "== Touch layout tests"
+mcs -out:"$OUT/touch.exe" "$T/TouchTests.cs" "$S/TouchLayout.cs"
+mono "$OUT/touch.exe"

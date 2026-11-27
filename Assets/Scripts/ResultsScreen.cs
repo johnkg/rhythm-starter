@@ -88,8 +88,16 @@ public class ResultsScreen : MonoBehaviour
         if (fc) GUILayout.Label("FULL COMBO", mid);
         GUILayout.Label(newBest ? "NEW BEST!" : $"Best  {bestBefore}", mid);
 
-        GUILayout.Space(20);
-        GUILayout.Label("Enter = retry     Esc = song select", mid);
+        var st = judge.Stats;
+        if (st.Count > 0) GUILayout.Label($"Timing  {st.Summary()}", mid);
+        string hint = st.OffsetHint();
+        if (hint != null) GUILayout.Label(hint, mid);
         GUILayout.EndArea();
+
+        // Buttons work with mouse and touch. Keys still work too.
+        var btn = new GUIStyle(GUI.skin.button) { fontSize = 32 };
+        float bw = r.width * 0.4f, bh = r.height * 0.09f, by = r.yMax - bh * 1.4f;
+        if (GUI.Button(new Rect(r.x + r.width * 0.07f, by, bw, bh), "Retry  (Enter)", btn)) SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        if (GUI.Button(new Rect(r.x + r.width * 0.53f, by, bw, bh), "Song select  (Esc)", btn)) SceneManager.LoadScene(GameSession.MenuScene);
     }
 }

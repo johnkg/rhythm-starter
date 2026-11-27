@@ -15,7 +15,7 @@ volumes), pause with countdown, results with rank and best score, hit effects, t
 one-click scene builder (menu Rhythm > Build Starter Scenes), chart converter (.osu, .csv),
 song transcriber (audio file to chart JSON, chart PDF, melody sheet PDF, MIDI).
 Web timing work in progress: `SmoothClock` + `AudioTimeline` (audio position mode on WebGL) are in and tested;
-JS key timestamps, hit stats / F3 overlay and note pooling are not built yet.
+JS key timestamps and note pooling are not built yet. Touch controls (`TouchControls`, finger events with timestamps) and hit stats / F3 overlay (`HitStats`, `TimingOverlay`) are in, untested on a real device.
 All UI is throwaway IMGUI.
 
 ## Build and deploy (how to test without a Unity editor)
@@ -87,6 +87,6 @@ in the stubs, add it there (fake, minimal). Stubs prove compile-level correctnes
 
 ## Ideas not built yet
 
-Touch controls for web/mobile, real UI (UI Toolkit/uGUI) replacing IMGUI, particle effects, per-lane hit sounds, hold loop sound,
+Touch for the Settings screen and chart recorder, real UI (UI Toolkit/uGUI) replacing IMGUI, particle effects, per-lane hit sounds, hold loop sound,
 StepMania `.sm` import (beats to ms, needs BPM changes and stops), Steamworks build, Steam Deck test,
 Switch audio via Addressables.

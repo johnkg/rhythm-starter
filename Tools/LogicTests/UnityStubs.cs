@@ -15,7 +15,7 @@ namespace UnityEngine
     public struct Vector3 { public float x,y,z; public Vector3(float a,float b,float c){x=a;y=b;z=c;} }
     public struct Color { public float r,g,b,a; public Color(float r,float g,float b,float a){this.r=r;this.g=g;this.b=b;this.a=a;}
         public static Color white = new Color(1,1,1,1); public static Color yellow = new Color(1,1,0,1); }
-    public struct Rect { public Rect(float a,float b,float c,float d){} }
+    public struct Rect { public float x,y,width,height; public float yMax { get { return y+height; } } public Rect(float a,float b,float c,float d){ x=a; y=b; width=c; height=d; } }
     public class Sprite : Object { public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu){return null;} }
     public struct Vector2 { public float x,y; public Vector2(float a,float b){x=a;y=b;} }
     public struct Color32 { public Color32(byte r,byte g,byte b,byte a){} }
@@ -67,12 +67,13 @@ namespace UnityEngine
         public static int RoundToInt(float a){return (int)a;} public static float Sin(float a){return (float)Math.Sin(a);} public static float Exp(float a){return (float)Math.Exp(a);} public static float Sqrt(float a){return (float)Math.Sqrt(a);}
     }
     public enum FontStyle { Normal, Bold }
-    public enum TextAnchor { MiddleCenter }
+    public enum TextAnchor { MiddleCenter, MiddleLeft }
     public class GUIContent { public static GUIContent none; }
     public class GUIStyle { public int fontSize; public FontStyle fontStyle; public TextAnchor alignment; public GUIStyle(){} public GUIStyle(GUIStyle o){} }
-    public class GUISkin { public GUIStyle label; }
+    public class GUISkin { public GUIStyle label; public GUIStyle button; }
     public static class GUI { public static GUISkin skin; public static Color color; public static int depth;
         public static void Label(Rect r,string s){} public static void Label(Rect r,string s,GUIStyle st){}
+        public static bool Button(Rect r,string s){return false;} public static bool Button(Rect r,string s,GUIStyle st){return false;}
         public static void Box(Rect r,string s){} public static void Box(Rect r,GUIContent c){} }
     public static class GUILayout { public static void BeginArea(Rect r){} public static void EndArea(){} public static void Label(string s,GUIStyle st){} public static void Space(float f){} }
 }
@@ -91,4 +92,11 @@ namespace UnityEngine.InputSystem
     public class ButtonControl { public bool wasPressedThisFrame; }
     public class KeyControl : ButtonControl { public string name; }
     public class Keyboard { public static Keyboard current; public ButtonControl rKey; public KeyControl escapeKey, enterKey; public KeyControl[] allKeys; }
+}
+#pragma warning disable 67   // stub events are never raised
+namespace UnityEngine.InputSystem.EnhancedTouch
+{
+    public static class EnhancedTouchSupport { public static void Enable(){} public static void Disable(){} }
+    public class Touch { public double startTime, time; public static event Action<Finger> onFingerDown; public static event Action<Finger> onFingerUp; }
+    public class Finger { public int index; public Vector2 screenPosition; public Touch currentTouch; }
 }

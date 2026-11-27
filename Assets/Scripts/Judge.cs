@@ -28,6 +28,9 @@ public class Judge : MonoBehaviour
     public int MissCount { get; private set; }
     public int DropCount { get; private set; }   // holds released too early
 
+    /// Timing statistics of every hit so far (misses have no delta and are not counted). Read by the overlay and results.
+    public HitStats Stats { get; } = new HitStats();
+
     public bool AllNotesDone =>
         spawner != null && spawner.Lanes != null && spawner.TotalNotes > 0 && resolvedCount >= spawner.TotalNotes;
 
@@ -88,6 +91,11 @@ public class Judge : MonoBehaviour
         if (actions == null) return;
         foreach (var a in actions) { a.Disable(); a.Dispose(); }
     }
+
+    /// Entry points for other input sources (touch). Same path as the keyboard actions.
+    /// eventRealtime is on the Time.realtimeSinceStartup clock, like Input System event timestamps.
+    public void PressLane(int lane, double eventRealtime) => OnPress(lane, eventRealtime);
+    public void ReleaseLane(int lane, double eventRealtime) => OnRelease(lane, eventRealtime);
 
     void OnPress(int lane, double eventRealtime)
     {
@@ -218,6 +226,7 @@ public class Judge : MonoBehaviour
             case Grade.Miss:    Combo = 0;     MissCount++;             break;
         }
         MaxCombo = Mathf.Max(MaxCombo, Combo);
+        if (g != Grade.Miss) Stats.Record(delta);
         OnJudged?.Invoke(lane, g, delta);
     }
 
