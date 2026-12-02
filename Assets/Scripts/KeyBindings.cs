@@ -3,49 +3,80 @@ using UnityEngine;
 
 /// Lane key bindings. Keyboard key is rebindable (saved in PlayerPrefs), gamepad layout is fixed.
 /// Judge and ChartRecorder both read from here so they always agree.
+/// Two layouts: 4 lanes (D F J K) and 5 lanes (D F Space J K). Each has its own saved keys. A chart picks the layout by its lane count.
 public static class KeyBindings
 {
-    public const int Lanes = 4;
-    const string Prefix = "lanekey";
+    public const int Lanes = 4;        // the standard layout, also what the chart recorder and settings default to
+    public const int MaxLanes = 5;
 
     // Key names are Input System control names: "d", "f", "space", "semicolon", ...
-    static readonly string[] DefaultKeys = { "d", "f", "j", "k" };
+    static readonly string[] DefaultKeys4 = { "d", "f", "j", "k" };
+    static readonly string[] DefaultKeys5 = { "d", "f", "space", "j", "k" };
 
-    static readonly string[][] Pad =
+    static readonly string[][] Pad4 =
     {
         new[] { "<Gamepad>/dpad/left",  "<Gamepad>/buttonWest"  },
         new[] { "<Gamepad>/dpad/down",  "<Gamepad>/buttonSouth" },
         new[] { "<Gamepad>/dpad/up",    "<Gamepad>/buttonNorth" },
         new[] { "<Gamepad>/dpad/right", "<Gamepad>/buttonEast"  },
     };
-
-    public static string KeyName(int lane) => PlayerPrefs.GetString(Prefix + lane, DefaultKeys[lane]);
-
-    /// Short label for UI, e.g. "D", "SPACE".
-    public static string KeyLabel(int lane) => KeyName(lane).ToUpperInvariant();
-
-    /// Binding paths for one lane: the keyboard key plus the gamepad buttons.
-    public static string[] ForLane(int lane)
+    static readonly string[][] Pad5 =
     {
-        var list = new List<string> { "<Keyboard>/" + KeyName(lane) };
-        list.AddRange(Pad[lane]);
+        new[] { "<Gamepad>/dpad/left",  "<Gamepad>/buttonWest"  },
+        new[] { "<Gamepad>/dpad/down",  "<Gamepad>/buttonSouth" },
+        new[] { "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder" },
+        new[] { "<Gamepad>/dpad/up",    "<Gamepad>/buttonNorth" },
+        new[] { "<Gamepad>/dpad/right", "<Gamepad>/buttonEast"  },
+    };
+
+    /// Which layout a chart with this many lanes plays on: 5 for 5, otherwise the 4-lane one.
+    public static int LayoutFor(int laneCount) => laneCount == 5 ? 5 : 4;
+
+    static string[] Defaults(int layout) => layout == 5 ? DefaultKeys5 : DefaultKeys4;
+
+    // The 4-lane keys keep their old PlayerPrefs names, so saved settings survive.
+    static string PrefKey(int layout, int lane) => (layout == 5 ? "lanekey5_" : "lanekey") + lane;
+
+    public static string KeyName(int lane, int laneCount = Lanes)
+    {
+        int layout = LayoutFor(laneCount);
+        var d = Defaults(layout);
+        if (lane < 0 || lane >= d.Length) return "";
+        return PlayerPrefs.GetString(PrefKey(layout, lane), d[lane]);
+    }
+
+    /// Short label for UI, e.g. "D", "SPACE". Empty for lanes the layout has no key for.
+    public static string KeyLabel(int lane, int laneCount = Lanes) => KeyName(lane, laneCount).ToUpperInvariant();
+
+    /// Binding paths for one lane: the keyboard key plus the gamepad buttons. Empty if the layout has no such lane.
+    public static string[] ForLane(int lane, int laneCount = Lanes)
+    {
+        int layout = LayoutFor(laneCount);
+        if (lane < 0 || lane >= Defaults(layout).Length) return new string[0];
+        var list = new List<string> { "<Keyboard>/" + KeyName(lane, laneCount) };
+        list.AddRange((layout == 5 ? Pad5 : Pad4)[lane]);
         return list.ToArray();
     }
 
     /// Bind a key to a lane. If another lane already uses it, that lane gets this lane's old key (swap).
-    public static void SetKey(int lane, string keyName)
+    public static void SetKey(int lane, string keyName, int laneCount = Lanes)
     {
-        string old = KeyName(lane);
-        for (int other = 0; other < Lanes; other++)
+        int layout = LayoutFor(laneCount);
+        int count = Defaults(layout).Length;
+        string old = KeyName(lane, laneCount);
+        for (int other = 0; other < count; other++)
         {
-            if (other != lane && KeyName(other) == keyName)
-                PlayerPrefs.SetString(Prefix + other, old);
+            if (other != lane && KeyName(other, laneCount) == keyName)
+                PlayerPrefs.SetString(PrefKey(layout, other), old);
         }
-        PlayerPrefs.SetString(Prefix + lane, keyName);
+        PlayerPrefs.SetString(PrefKey(layout, lane), keyName);
     }
 
-    public static void ResetAll()
+    /// Reset one layout (4 or 5 lanes) to its default keys.
+    public static void ResetAll(int laneCount = Lanes)
     {
-        for (int i = 0; i < Lanes; i++) PlayerPrefs.SetString(Prefix + i, DefaultKeys[i]);
+        int layout = LayoutFor(laneCount);
+        var d = Defaults(layout);
+        for (int i = 0; i < d.Length; i++) PlayerPrefs.SetString(PrefKey(layout, i), d[i]);
     }
 }

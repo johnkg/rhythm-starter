@@ -51,6 +51,21 @@ class OsuTests(unittest.TestCase):
         self.assertEqual(info["lanes"], 4)
         self.assertTrue(all(0 <= n["lane"] < 4 for n in notes))
 
+    def test_five_key_target(self):
+        five = OSU_4K.replace("CircleSize:4", "CircleSize:5")
+        # 5K source into a 5 lane chart: no fold needed, lanes stay as they are
+        info, notes, _ = cc.convert(five, "osu", target_lanes=5)
+        self.assertEqual(info["lanes"], 5)
+        self.assertEqual([n["lane"] for n in notes], [0, 1, 3, 4])   # osu x position / 512 * keys
+        # 4K source cannot become 5 lanes
+        with self.assertRaises(cc.ConvertError):
+            cc.convert(OSU_4K, "osu", fold=True, target_lanes=5)
+        # 7K source folds down to 5
+        seven = OSU_4K.replace("CircleSize:4", "CircleSize:7")
+        info, notes, _ = cc.convert(seven, "osu", fold=True, target_lanes=5)
+        self.assertEqual(info["lanes"], 5)
+        self.assertTrue(all(0 <= n["lane"] < 5 for n in notes))
+
     def test_fold_drops_collisions(self):
         # 8K: lanes 0 and 1 both fold to lane 0, same time -> one is dropped
         text = OSU_4K.split("[HitObjects]")[0].replace("CircleSize:4", "CircleSize:8") + \

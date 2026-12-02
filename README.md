@@ -1,6 +1,6 @@
 # RhythmStarter
 
-Minimal rhythm game. 4 lanes, tap + hold notes, audio-clock sync, calibration, chart recorder,
+Minimal rhythm game. 4 or 5 lanes (the chart decides), tap + hold notes, life gauge, audio-clock sync, calibration, chart recorder,
 song select, settings, pause, results screen with rank and best score.
 All UI is throwaway IMGUI, swap later. Unity 2022 LTS or newer. Needs **Input System** package.
 
@@ -41,9 +41,15 @@ Songs without an audio file stay silent. Volume is in Settings (0 = off).
 - `TapSound` (assign Judge): click on every hit. Miss is silent. Pitch: Perfect highest, Good lowest
 - `TouchControls` (assign Judge + NoteSpawner + PauseMenu): touchscreen play, see Touch controls
 - `TimingOverlay` (assign Judge): F3 stats overlay, see Hit stats and F3 overlay
+- `Playfield` (assign NoteSpawner + Camera): lane strips, hit line, camera fit
+- `LifeGaugeHud` (assign Judge + NoteSpawner + Camera): life bar left of the lanes
 
 The menu also adds lane strips and a hit line at y = -3, and a camera sized to fit.
-Play keys: **D F J K** (rebindable) or gamepad d-pad / face buttons. Esc = pause.
+Play keys: **D F J K** for 4-lane charts, **D F Space J K** for 5-lane charts (both rebindable in Settings), or gamepad d-pad / face buttons
+(5 lanes: shoulder buttons = centre lane). Esc = pause.
+The lane count comes from `"lanes"` in the chart JSON. Playfield, colours, key layout and touch all follow it.
+Playfield (lane strips, dividers, hit line) is built at runtime by `Playfield`, not in the scene. It also widens the camera if the lanes do not fit.
+Note colours: `LaneStyle` (4 lanes pink/cyan, 5 lanes green/red/yellow/blue/orange).
 Pressing Play directly in the Game scene works: no song picked = chart `demo`, silent.
 
 **Calibration**: empty GameObject, `AudioSource` (no clip) + `CalibrationScreen`.
@@ -152,6 +158,8 @@ python Tools/ChartConvert/chartconvert.py notes.csv -o out.json --title "My Song
 
 - **.osu**: osu!mania beatmaps. Taps and holds, BPM, title and artist are read. 4K works as is.
   5K / 7K etc need `--fold` (squashes to 4 lanes, drops notes that collide).
+  `--lanes 5` makes a 5-lane chart: a 5K source passes through, 6K+ folds down with `--fold`, a 4K source cannot be widened.
+  The recorder and the transcriber still make 4-lane charts.
 - **.csv**: `time_ms,lane[,duration_ms]` per line, lane 0-based, `#` comments, header optional.
   Handy for typing a chart in a spreadsheet. See `Tools/ChartConvert/samples/`.
 - Cleans the result: holds under 150 ms become taps, notes less than 30 ms apart in one lane
@@ -205,6 +213,13 @@ What to expect:
 Needs Python 3.8+, `numpy`, `scipy`, `reportlab` (PDFs only), and `ffmpeg` on PATH for anything that is not a WAV:
 `pip install numpy scipy reportlab`. Tests: `python3 -m unittest test_transcribe` in `Tools/Transcribe`.
 Only use songs you have the rights to use.
+
+## Life gauge and fail
+- Bar left of the lanes, starts at 80%. Perfect +1.5%, Great +1%, Good +0.4%, Miss -6%, dropped hold -5%. Empty = stage failed:
+  the song stops and a fail screen (rank F) shows Retry / Song select. About 14 misses in a row from the start value fail a song.
+- No Fail: song select, key **N** or the No Fail button. The gauge still moves but never fails. Best score is not saved for No Fail or failed runs.
+- Logic and numbers: `LifeGauge` (tested). Numbers are a first guess, tune by feel.
+- `demo5` in song select is a 5-lane test song (silent, no audio file).
 
 ## Results
 

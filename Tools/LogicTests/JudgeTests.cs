@@ -94,6 +94,9 @@ static class JudgeTests
         Check("stats.count", j.Stats.Count, 6);
         Check("stats.mean", Math.Round(j.Stats.MeanMs, 1), 31.7);
         Check("stats.late", j.Stats.Late, 3);   // the other three are exactly on time
+        // Life: 0.8 + 4 perfect heads (0.06) + great 0.01 + good 0.004 - 2 misses (0.12) - 1 drop (0.05) = 0.704
+        Check("life", Math.Round(j.Life.Value, 3), 0.704);
+        Check("life not failed", j.Life.Failed, false);
         Check("hComplete.resolved", hComplete.resolved, true);
         Check("hDrop.resolved", hDrop.resolved, true);
         Check("hAuto.holding", hAuto.holding, false);

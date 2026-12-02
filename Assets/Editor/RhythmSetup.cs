@@ -184,16 +184,7 @@ public static class RhythmSetup
     static string BuildGame(NoteView notePrefab, Sprite sprite)
     {
         var scene = NewScene();
-        MakeCamera(true);
-
-        // Lane strips and hit line, purely decorative. Positions match NoteSpawner defaults.
-        var deco = new GameObject("Playfield");
-        const float spacing = 1.5f, hitY = -3f;
-        for (int i = 0; i < 4; i++)
-            MakeSprite(deco.transform, sprite, "Lane" + i, new Vector3((i - 1.5f) * spacing, 1.5f, 0f),
-                new Vector3(spacing * 0.95f, 12f, 1f), new Color(1f, 1f, 1f, 0.05f), -20);
-        MakeSprite(deco.transform, sprite, "HitLine", new Vector3(0f, hitY, 0f),
-            new Vector3(spacing * 4f, 0.08f, 1f), new Color(1f, 1f, 1f, 0.85f), -5);
+        var cam = MakeCamera(true);
 
         var go = new GameObject("Game");
         var src = go.AddComponent<AudioSource>();
@@ -208,6 +199,8 @@ public static class RhythmSetup
         var tapSound = go.AddComponent<TapSound>();
         var touch = go.AddComponent<TouchControls>();
         var overlay = go.AddComponent<TimingOverlay>();
+        var field = go.AddComponent<Playfield>();
+        var gauge = go.AddComponent<LifeGaugeHud>();
 
         SetRef(spawner, "notePrefab", notePrefab);
         SetRef(judge, "spawner", spawner);
@@ -224,6 +217,11 @@ public static class RhythmSetup
         SetRef(touch, "spawner", spawner);
         SetRef(touch, "pause", pause);
         SetRef(overlay, "judge", judge);
+        SetRef(field, "spawner", spawner);
+        SetRef(field, "cam", cam);
+        SetRef(gauge, "judge", judge);
+        SetRef(gauge, "spawner", spawner);
+        SetRef(gauge, "cam", cam);
 
         return Save(scene, GameSession.GameScene);
     }

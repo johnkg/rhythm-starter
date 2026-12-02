@@ -31,6 +31,9 @@ public class Judge : MonoBehaviour
     /// Timing statistics of every hit so far (misses have no delta and are not counted). Read by the overlay and results.
     public HitStats Stats { get; } = new HitStats();
 
+    /// Life gauge. Empty = stage failed (unless No Fail is on). ResultsScreen reacts to Life.Failed.
+    public LifeGauge Life { get; } = new LifeGauge();
+
     public bool AllNotesDone =>
         spawner != null && spawner.Lanes != null && spawner.TotalNotes > 0 && resolvedCount >= spawner.TotalNotes;
 
@@ -68,16 +71,24 @@ public class Judge : MonoBehaviour
         if (spawner.Lanes == null) { enabled = false; return; }   // chart failed to load
         head = new int[spawner.Lanes.Length];
         activeHold = new NoteRuntime[spawner.Lanes.Length];
+        Life.NoFail = GameSettings.NoFail;
+        BuildActions();   // needs the chart's lane count, so not in OnEnable (the chart may not be loaded yet)
     }
 
     void OnEnable()
     {
-        actions = new InputAction[KeyBindings.Lanes];
-        for (int i = 0; i < KeyBindings.Lanes; i++)
+        if (head != null) BuildActions();   // re-enabled after Start
+    }
+
+    void BuildActions()
+    {
+        int n = spawner.Lanes.Length;
+        actions = new InputAction[n];
+        for (int i = 0; i < n; i++)
         {
             int lane = i;   // capture
             var a = new InputAction($"lane{lane}", InputActionType.Button);
-            foreach (var path in KeyBindings.ForLane(i)) a.AddBinding(path);
+            foreach (var path in KeyBindings.ForLane(i, n)) a.AddBinding(path);
             // ctx.time = timestamp of the input EVENT, not of this frame. This is the whole point.
             a.performed += ctx => OnPress(lane, ctx.time);
             a.canceled += ctx => OnRelease(lane, ctx.time);
@@ -152,6 +163,7 @@ public class Judge : MonoBehaviour
         else
         {
             DropCount++;            // let go too early
+            Life.Drop();
             Combo = 0;
             OnJudged?.Invoke(lane, Grade.Miss, 0f);
         }
@@ -204,6 +216,7 @@ public class Judge : MonoBehaviour
             note.holding = false;
             Finish(note);
             DropCount++;
+            Life.Drop();
             Combo = 0;
             OnJudged?.Invoke(lane, Grade.Miss, 0f);
         }
@@ -220,10 +233,10 @@ public class Judge : MonoBehaviour
     {
         switch (g)
         {
-            case Grade.Perfect: Score += 1000; Combo++; PerfectCount++; break;
-            case Grade.Great:   Score += 700;  Combo++; GreatCount++;   break;
-            case Grade.Good:    Score += 400;  Combo++; GoodCount++;    break;
-            case Grade.Miss:    Combo = 0;     MissCount++;             break;
+            case Grade.Perfect: Score += 1000; Combo++; PerfectCount++; Life.Perfect(); break;
+            case Grade.Great:   Score += 700;  Combo++; GreatCount++;   Life.Great();   break;
+            case Grade.Good:    Score += 400;  Combo++; GoodCount++;    Life.Good();    break;
+            case Grade.Miss:    Combo = 0;     MissCount++;             Life.Miss();    break;
         }
         MaxCombo = Mathf.Max(MaxCombo, Combo);
         if (g != Grade.Miss) Stats.Record(delta);

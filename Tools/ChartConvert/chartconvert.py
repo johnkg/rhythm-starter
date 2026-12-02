@@ -211,7 +211,7 @@ def append_song(songs_path, entry):
 
 # ---------------------------------------------------------------- main
 
-def convert(text, fmt, fold=False, min_hold_ms=150, min_gap_ms=30, hold_gap_ms=100):
+def convert(text, fmt, fold=False, min_hold_ms=150, min_gap_ms=30, hold_gap_ms=100, target_lanes=TARGET_LANES):
     """Returns (parsed_info, kept_notes, dropped_count). Raises ConvertError."""
     info = parse_osu(text) if fmt == "osu" else parse_csv(text)
     notes = info["notes"]
@@ -219,19 +219,19 @@ def convert(text, fmt, fold=False, min_hold_ms=150, min_gap_ms=30, hold_gap_ms=1
         raise ConvertError("No notes found in input.")
 
     src = info["lanes"]
-    if src != TARGET_LANES:
+    if src != target_lanes:
         if not fold:
             raise ConvertError(
-                f"Source has {src} lanes, the game has {TARGET_LANES}. "
+                f"Source has {src} lanes, the target is {target_lanes}. "
                 f"Pass --fold to squash lanes (colliding notes get dropped).")
-        if src > TARGET_LANES:
-            fold_lanes(notes, src)
+        if src > target_lanes:
+            fold_lanes(notes, src, target_lanes)
         else:
-            raise ConvertError(f"Source has {src} lanes, fewer than {TARGET_LANES}. Cannot fold up.")
+            raise ConvertError(f"Source has {src} lanes, fewer than {target_lanes}. Cannot fold up.")
 
     shorten_holds(notes, min_hold_ms)
     kept, dropped = clean(notes, min_gap_ms, hold_gap_ms)
-    info["lanes"] = TARGET_LANES
+    info["lanes"] = target_lanes
     return info, kept, dropped
 
 
@@ -240,7 +240,8 @@ def main(argv=None):
     ap.add_argument("input")
     ap.add_argument("-o", "--output", help="output .json (default: next to input)")
     ap.add_argument("--format", choices=["osu", "csv"], help="force input format (default: by extension)")
-    ap.add_argument("--fold", action="store_true", help="squash 5K/6K/7K... charts into 4 lanes")
+    ap.add_argument("--fold", action="store_true", help="squash charts with more lanes than the target (5K/6K/7K into 4)")
+    ap.add_argument("--lanes", type=int, choices=[4, 5], default=TARGET_LANES, help="lane count of the game chart: 4 (default) or 5")
     ap.add_argument("--offset-ms", type=int, default=0, help="shift every note by this many ms (can be negative)")
     ap.add_argument("--min-hold-ms", type=int, default=150, help="holds shorter than this become taps (default 150)")
     ap.add_argument("--min-gap-ms", type=int, default=30, help="min gap between notes in one lane (default 30)")
@@ -263,7 +264,7 @@ def main(argv=None):
     try:
         with open(a.input, "r", encoding="utf-8-sig") as f:
             text = f.read()
-        info, notes, dropped = convert(text, fmt, a.fold, a.min_hold_ms, a.min_gap_ms, a.hold_gap_ms)
+        info, notes, dropped = convert(text, fmt, a.fold, a.min_hold_ms, a.min_gap_ms, a.hold_gap_ms, a.lanes)
     except (OSError, ConvertError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -278,7 +279,7 @@ def main(argv=None):
     title = a.title or info["title"] or stem
 
     with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(to_chart_json(title, TARGET_LANES, notes))
+        f.write(to_chart_json(title, a.lanes, notes))
 
     holds = sum(1 for n in notes if n["duration_ms"] > 0)
     print(f"wrote {out_path}")

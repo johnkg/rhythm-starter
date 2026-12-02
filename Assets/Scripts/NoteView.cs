@@ -9,7 +9,7 @@ public class NoteView : MonoBehaviour
     NoteSpawner spawner;
     float x;
     Transform tail;
-    SpriteRenderer headSr, tailSr;
+    SpriteRenderer headSr, tailSr, shineSr;
     bool dimmed;
 
     public void Init(NoteRuntime n, NoteSpawner s, float laneX)
@@ -18,8 +18,25 @@ public class NoteView : MonoBehaviour
         spawner = s;
         x = laneX;
         headSr = GetComponent<SpriteRenderer>();
+        if (headSr != null) headSr.color = LaneStyle.NoteColor(note.data.lane, spawner.Lanes.Length);   // colour by lane
+        transform.localScale = new Vector3(spawner.LaneSpacing * 0.86f, 0.3f, 1f);                       // fits the lane
+        BuildShine();
         if (note.IsHold) BuildTail();
         Place();
+    }
+
+    /// Light strip across the top of the note, so it reads as a gem and not a flat bar.
+    void BuildShine()
+    {
+        if (headSr == null) return;
+        var go = new GameObject("Shine");
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = new Vector3(0f, 0.18f, 0f);
+        go.transform.localScale = new Vector3(0.9f, 0.35f, 1f);
+        shineSr = go.AddComponent<SpriteRenderer>();
+        shineSr.sprite = headSr.sprite;
+        shineSr.color = new Color(1f, 1f, 1f, 0.45f);
+        shineSr.sortingOrder = headSr.sortingOrder + 1;
     }
 
     void BuildTail()
@@ -32,7 +49,7 @@ public class NoteView : MonoBehaviour
         {
             var c = headSr.color;
             tailSr.sprite = headSr.sprite;
-            tailSr.color = new Color(c.r, c.g, c.b, 0.5f);
+            tailSr.color = new Color(c.r, c.g, c.b, 0.55f);
             tailSr.sortingOrder = headSr.sortingOrder - 1;
         }
     }
@@ -76,5 +93,6 @@ public class NoteView : MonoBehaviour
         var gray = new Color(0.4f, 0.4f, 0.4f, 0.6f);
         if (headSr != null) headSr.color = gray;
         if (tailSr != null) tailSr.color = gray;
+        if (shineSr != null) shineSr.color = new Color(1f, 1f, 1f, 0f);
     }
 }

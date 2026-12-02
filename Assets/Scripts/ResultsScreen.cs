@@ -13,6 +13,8 @@ public class ResultsScreen : MonoBehaviour
     bool shown;
     public bool Shown => shown;
     bool newBest;
+    bool failed;
+    public bool Failed => failed;
     int bestBefore;
     string rank = "";
     InputAction retry, back;
@@ -42,21 +44,32 @@ public class ResultsScreen : MonoBehaviour
     void Update()
     {
         if (shown || !Conductor.Instance.Started) return;
+
+        // Life gauge empty: stop the song and show the fail screen. Judging stops with the clock.
+        if (judge.Life.Failed)
+        {
+            Conductor.Instance.Pause();
+            Show(true);
+            return;
+        }
+
         if (judge.AllNotesDone && Conductor.Instance.SongTime >= spawner.LastNoteTime + endDelaySec)
-            Show();
+            Show(false);
     }
 
-    void Show()
+    void Show(bool failedRun)
     {
         shown = true;
+        failed = failedRun;
 
         float acc = judge.Accuracy;
-        rank = acc >= 0.95f ? "S" : acc >= 0.85f ? "A" : acc >= 0.70f ? "B" : acc >= 0.50f ? "C" : "D";
+        rank = failed ? "F" : acc >= 0.95f ? "S" : acc >= 0.85f ? "A" : acc >= 0.70f ? "B" : acc >= 0.50f ? "C" : "D";
 
         string id = GameSession.Selected != null ? GameSession.Selected.id : "default";
         string key = GameSession.BestKey(id);
         bestBefore = PlayerPrefs.GetInt(key, 0);
-        newBest = judge.Score > bestBefore;
+        // A failed run or a No Fail run never counts as a best score.
+        newBest = !failed && !GameSettings.NoFail && judge.Score > bestBefore;
         if (newBest)
         {
             PlayerPrefs.SetInt(key, judge.Score);
@@ -76,7 +89,7 @@ public class ResultsScreen : MonoBehaviour
         GUI.Box(r, GUIContent.none);
         GUILayout.BeginArea(r);
 
-        string title = GameSession.Selected != null ? GameSession.Selected.title : "Results";
+        string title = failed ? "STAGE FAILED" : GameSession.Selected != null ? GameSession.Selected.title : "Results";
         GUILayout.Label(title, mid);
         GUILayout.Label(rank, big);
         GUILayout.Label($"Score  {judge.Score}", mid);
@@ -84,9 +97,11 @@ public class ResultsScreen : MonoBehaviour
         GUILayout.Label($"Perfect {judge.PerfectCount}   Great {judge.GreatCount}   Good {judge.GoodCount}", mid);
         GUILayout.Label($"Miss {judge.MissCount}   Dropped holds {judge.DropCount}", mid);
 
-        bool fc = judge.MissCount == 0 && judge.DropCount == 0;
+        bool fc = !failed && judge.MissCount == 0 && judge.DropCount == 0;
         if (fc) GUILayout.Label("FULL COMBO", mid);
-        GUILayout.Label(newBest ? "NEW BEST!" : $"Best  {bestBefore}", mid);
+        if (failed) GUILayout.Label("Life ran out", mid);
+        else if (GameSettings.NoFail) GUILayout.Label("No Fail: best score not saved", mid);
+        else GUILayout.Label(newBest ? "NEW BEST!" : $"Best  {bestBefore}", mid);
 
         var st = judge.Stats;
         if (st.Count > 0) GUILayout.Label($"Timing  {st.Summary()}", mid);

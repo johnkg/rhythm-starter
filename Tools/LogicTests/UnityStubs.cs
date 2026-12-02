@@ -24,7 +24,7 @@ namespace UnityEngine
     public enum CameraClearFlags { SolidColor }
     public class Texture2D : Object { public int width=4, height=4; public static Texture2D whiteTexture; public Texture2D(int w,int h,TextureFormat f,bool m){} public void SetPixels32(Color32[] c){} public byte[] EncodeToPNG(){return null;} }
     public class AudioListener : Component {}
-    public class Camera : Component { public static Camera main; public bool orthographic; public float orthographicSize; public Color backgroundColor; public CameraClearFlags clearFlags; public Vector3 WorldToScreenPoint(Vector3 v){return v;} }
+    public class Camera : Component { public static Camera main; public bool orthographic; public float orthographicSize; public float aspect; public Color backgroundColor; public CameraClearFlags clearFlags; public Vector3 WorldToScreenPoint(Vector3 v){return v;} }
     public class Transform : Component {
         public Vector3 localPosition, localScale, position;
         public void SetParent(Transform p, bool worldPositionStays) {}

@@ -36,6 +36,32 @@ static class KeyBindingTests
         KeyBindings.ResetAll();
         Check("reset", Keys(), "dfjk");
 
+        // 5-lane layout: own defaults, own saved keys, 4-lane keys untouched.
+        Check("5 defaults", string.Join(",", new[] { KeyBindings.KeyName(0, 5), KeyBindings.KeyName(1, 5), KeyBindings.KeyName(2, 5), KeyBindings.KeyName(3, 5), KeyBindings.KeyName(4, 5) }), "d,f,space,j,k");
+        Check("layout for 5", KeyBindings.LayoutFor(5), 5);
+        Check("layout for 4/7/3 falls back to 4", KeyBindings.LayoutFor(4) + "" + KeyBindings.LayoutFor(7) + KeyBindings.LayoutFor(3), "444");
+        Check("5-lane centre bindings", string.Join(",", KeyBindings.ForLane(2, 5)), "<Keyboard>/space,<Gamepad>/leftShoulder,<Gamepad>/rightShoulder");
+        Check("5-lane last bindings", string.Join(",", KeyBindings.ForLane(4, 5)), "<Keyboard>/k,<Gamepad>/dpad/right,<Gamepad>/buttonEast");
+        Check("4-lane has no lane 4", KeyBindings.ForLane(4, 4).Length, 0);
+        Check("extra lanes of a 7 lane chart get no keys", KeyBindings.ForLane(6, 7).Length, 0);
+        KeyBindings.SetKey(2, "a", 5);
+        Check("5-lane rebind", KeyBindings.KeyName(2, 5), "a");
+        Check("4-lane unaffected by 5-lane rebind", Keys(), "dfjk");
+        KeyBindings.SetKey(0, "a", 5);   // a is lane 2's key: swap, lane 2 gets "d"
+        Check("5-lane swap", KeyBindings.KeyName(0, 5) + KeyBindings.KeyName(2, 5), "ad");
+        KeyBindings.ResetAll(5);
+        Check("5-lane reset", KeyBindings.KeyName(2, 5), "space");
+        KeyBindings.SetKey(1, "z");
+        KeyBindings.ResetAll(5);
+        Check("resetting 5 leaves 4 alone", KeyBindings.KeyName(1), "z");
+        KeyBindings.ResetAll();
+
+        // No Fail setting
+        Check("nofail default off", GameSettings.NoFail, false);
+        GameSettings.NoFail = true;
+        Check("nofail on", GameSettings.NoFail, true);
+        GameSettings.NoFail = false;
+
         // Settings persist through GameSettings too
         Check("default speed", GameSettings.NoteSpeed, 7);
         Check("default approach", GameSettings.ApproachSec, 1.5f);

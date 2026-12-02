@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$(mktemp -d)"
 S="$ROOT/Assets/Scripts"
 T="$ROOT/Tools/LogicTests"
-CORE="$S/Judge.cs $S/HitStats.cs $S/NoteSpawner.cs $S/NoteView.cs $S/ChartData.cs $S/Conductor.cs $S/AudioTimeline.cs $S/SmoothClock.cs $S/GameSettings.cs $S/KeyBindings.cs"
+CORE="$S/Judge.cs $S/HitStats.cs $S/LifeGauge.cs $S/LaneStyle.cs $S/NoteSpawner.cs $S/NoteView.cs $S/ChartData.cs $S/Conductor.cs $S/AudioTimeline.cs $S/SmoothClock.cs $S/GameSettings.cs $S/KeyBindings.cs"
 
 echo "== compile every runtime script against stubs (catches typos and type errors)"
 mcs -target:library -warn:2 -out:"$OUT/all.dll" "$T/UnityStubs.cs" "$S"/*.cs
@@ -60,3 +60,15 @@ mono "$OUT/hitstats.exe"
 echo "== Touch layout tests"
 mcs -out:"$OUT/touch.exe" "$T/TouchTests.cs" "$S/TouchLayout.cs"
 mono "$OUT/touch.exe"
+
+echo "== Life gauge tests"
+mcs -out:"$OUT/life.exe" "$T/LifeGaugeTests.cs" "$S/LifeGauge.cs"
+mono "$OUT/life.exe"
+
+echo "== Lane style tests"
+mcs -out:"$OUT/lanestyle.exe" "$T/UnityStubs.cs" "$T/LaneStyleTests.cs" "$S/LaneStyle.cs"
+mono "$OUT/lanestyle.exe"
+
+echo "== Fail flow tests"
+mcs -out:"$OUT/fail.exe" "$T/UnityStubs.cs" "$T/FailTests.cs" "$S/ResultsScreen.cs" "$S/SongInfo.cs" $CORE
+mono "$OUT/fail.exe"

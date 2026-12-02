@@ -15,6 +15,8 @@ public static class GameSettings
     public const int MaxTapVolume = 10;
     public const int DefaultTapVolume = 7;
 
+    public const string NoFailKey = "noFail";
+
     public const int MinNoteSpeed = 1;
     public const int MaxNoteSpeed = 10;
     public const int DefaultNoteSpeed = 7;
@@ -24,6 +26,13 @@ public static class GameSettings
 
     /// Display lag compensation in seconds. Positive = draw notes a bit ahead of audio time.
     public static float VisualOffsetSec => PlayerPrefs.GetFloat(VisualOffsetKey, 0f);
+
+    /// No Fail: the life gauge never fails the song. Best score is not saved for such runs.
+    public static bool NoFail
+    {
+        get { return PlayerPrefs.GetInt(NoFailKey, 0) == 1; }
+        set { PlayerPrefs.SetInt(NoFailKey, value ? 1 : 0); }
+    }
 
     /// 1 (slow) .. 10 (fast).
     public static int NoteSpeed => PlayerPrefs.GetInt(NoteSpeedKey, DefaultNoteSpeed);

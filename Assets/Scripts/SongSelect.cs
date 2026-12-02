@@ -8,13 +8,13 @@ public class SongSelect : MonoBehaviour
 {
     SongList list = new SongList();
     int index;
-    InputAction up, down, confirm, calibrate, options, quit;
+    InputAction up, down, confirm, calibrate, options, quit, noFail;
     PreviewPlayer preview;
 
 #if UNITY_WEBGL
-    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings";   // a browser tab cannot quit itself
+    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings    N = no fail";   // a browser tab cannot quit itself
 #else
-    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings    Esc = quit";
+    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings    N = no fail    Esc = quit";
 #endif
 
     void Awake()
@@ -51,12 +51,14 @@ public class SongSelect : MonoBehaviour
         calibrate = Make("calibrate", "<Keyboard>/c", "<Gamepad>/buttonWest");
         options = Make("options", "<Keyboard>/o", "<Gamepad>/buttonNorth");
         quit = Make("quit", "<Keyboard>/escape");
+        noFail = Make("noFail", "<Keyboard>/n");
 
         up.performed += _ => Move(-1);
         down.performed += _ => Move(1);
         confirm.performed += _ => Play();
         calibrate.performed += _ => SceneManager.LoadScene(GameSession.CalibrationScene);
         options.performed += _ => SceneManager.LoadScene(GameSession.SettingsScene);
+        noFail.performed += _ => GameSettings.NoFail = !GameSettings.NoFail;
 #if !UNITY_WEBGL
         quit.performed += _ => Application.Quit();
 #endif
@@ -64,7 +66,7 @@ public class SongSelect : MonoBehaviour
 
     void OnDisable()
     {
-        foreach (var a in new[] { up, down, confirm, calibrate, options, quit }) { a?.Disable(); a?.Dispose(); }
+        foreach (var a in new[] { up, down, confirm, calibrate, options, quit, noFail }) { a?.Disable(); a?.Dispose(); }
     }
 
     static InputAction Make(string name, params string[] paths)
@@ -122,11 +124,12 @@ public class SongSelect : MonoBehaviour
         GUI.color = Color.white;
 
         // Touch / mouse buttons for the keyboard shortcuts.
-        float bh = Mathf.Max(50f, Screen.height * 0.08f), bw = Screen.width * 0.28f, by = Screen.height - bh * 2.3f;
+        float bh = Mathf.Max(50f, Screen.height * 0.08f), bw = (Screen.width - 80f - 60f) / 4f, by = Screen.height - bh * 2.3f;
         var btn = new GUIStyle(GUI.skin.button) { fontSize = 30 };
         if (GUI.Button(new Rect(40, by, bw, bh), "Play", btn)) Play();
         if (GUI.Button(new Rect(40 + bw + 20, by, bw, bh), "Calibrate", btn)) SceneManager.LoadScene(GameSession.CalibrationScene);
         if (GUI.Button(new Rect(40 + (bw + 20) * 2, by, bw, bh), "Settings", btn)) SceneManager.LoadScene(GameSession.SettingsScene);
+        if (GUI.Button(new Rect(40 + (bw + 20) * 3, by, bw, bh), GameSettings.NoFail ? "No Fail: ON" : "No Fail: OFF", btn)) GameSettings.NoFail = !GameSettings.NoFail;
 
         GUI.Label(new Rect(40, Screen.height - 60, 1600, 50),
             Hint, row);
