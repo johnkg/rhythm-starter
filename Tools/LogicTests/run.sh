@@ -72,3 +72,7 @@ mono "$OUT/lanestyle.exe"
 echo "== Fail flow tests"
 mcs -out:"$OUT/fail.exe" "$T/UnityStubs.cs" "$T/FailTests.cs" "$S/ResultsScreen.cs" "$S/SongInfo.cs" $CORE
 mono "$OUT/fail.exe"
+
+echo "== Song info and difficulty tests"
+mcs -out:"$OUT/songinfo.exe" "$T/UnityStubs.cs" "$T/SongInfoTests.cs" "$S/SongInfo.cs"
+mono "$OUT/songinfo.exe"

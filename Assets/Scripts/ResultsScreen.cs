@@ -65,8 +65,7 @@ public class ResultsScreen : MonoBehaviour
         float acc = judge.Accuracy;
         rank = failed ? "F" : acc >= 0.95f ? "S" : acc >= 0.85f ? "A" : acc >= 0.70f ? "B" : acc >= 0.50f ? "C" : "D";
 
-        string id = GameSession.Selected != null ? GameSession.Selected.id : "default";
-        string key = GameSession.BestKey(id);
+        string key = GameSession.CurrentBestKey();
         bestBefore = PlayerPrefs.GetInt(key, 0);
         // A failed run or a No Fail run never counts as a best score.
         newBest = !failed && !GameSettings.NoFail && judge.Score > bestBefore;
@@ -75,6 +74,12 @@ public class ResultsScreen : MonoBehaviour
             PlayerPrefs.SetInt(key, judge.Score);
             PlayerPrefs.Save();
         }
+    }
+
+    static string SongTitle()
+    {
+        string d = GameSession.Difficulty != null ? GameSession.Difficulty.Label : "";
+        return d.Length > 0 ? GameSession.Selected.title + "  (" + d + ")" : GameSession.Selected.title;
     }
 
     void OnGUI()
@@ -89,7 +94,7 @@ public class ResultsScreen : MonoBehaviour
         GUI.Box(r, GUIContent.none);
         GUILayout.BeginArea(r);
 
-        string title = failed ? "STAGE FAILED" : GameSession.Selected != null ? GameSession.Selected.title : "Results";
+        string title = failed ? "STAGE FAILED" : GameSession.Selected != null ? SongTitle() : "Results";
         GUILayout.Label(title, mid);
         GUILayout.Label(rank, big);
         GUILayout.Label($"Score  {judge.Score}", mid);

@@ -86,6 +86,6 @@ public class NoteSpawner : MonoBehaviour
         }
     }
 
-    public float LaneX(int lane) => (lane - (laneCount - 1) * 0.5f) * laneSpacing;
-    public float LaneSpacing => laneSpacing;
+    public float LaneX(int lane) => (lane - (laneCount - 1) * 0.5f) * LaneSpacing;
+    public float LaneSpacing => laneCount > 5 ? laneSpacing * 0.8f : laneSpacing;   // 7 lanes sit a bit closer
 }

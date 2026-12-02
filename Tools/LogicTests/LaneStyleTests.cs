@@ -21,6 +21,11 @@ static class LaneStyleTests
         Check("4 lanes: outer lanes match", Key(LaneStyle.NoteColor(0, 4)), Key(LaneStyle.NoteColor(3, 4)));
         Check("4 lanes: inner lanes match", Key(LaneStyle.NoteColor(1, 4)), Key(LaneStyle.NoteColor(2, 4)));
         Check("4 lanes: outer differs from inner", Key(LaneStyle.NoteColor(0, 4)) != Key(LaneStyle.NoteColor(1, 4)), true);
+        // 7 lanes: white blue white yellow white blue white
+        Check("7 lanes: mirrored", Key(LaneStyle.NoteColor(0, 7)) + Key(LaneStyle.NoteColor(1, 7)) + Key(LaneStyle.NoteColor(2, 7)),
+              Key(LaneStyle.NoteColor(6, 7)) + Key(LaneStyle.NoteColor(5, 7)) + Key(LaneStyle.NoteColor(4, 7)));
+        Check("7 lanes: centre is its own colour", Key(LaneStyle.NoteColor(3, 7)) != Key(LaneStyle.NoteColor(2, 7)) && Key(LaneStyle.NoteColor(3, 7)) != Key(LaneStyle.NoteColor(1, 7)), true);
+        Check("7 lanes: blue differs from white", Key(LaneStyle.NoteColor(1, 7)) != Key(LaneStyle.NoteColor(0, 7)), true);
         Check("opaque", LaneStyle.NoteColor(2, 5).a, 1f);
         Check("odd lane count does not crash", Key(LaneStyle.NoteColor(1, 3)) != "", true);
 

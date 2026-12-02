@@ -3,18 +3,19 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 /// Song select screen. Reads Resources/songs.json. Throwaway IMGUI UI, swap for real UI later.
-/// Up/Down (or W/S, d-pad) = move. Enter / Space / A = play. C = calibration. O = settings. Esc = quit.
+/// Up/Down (or W/S, d-pad) = song. Left/Right = difficulty. Enter / Space / A = play. C = calibration. O = settings. N = no fail. Esc = quit.
 public class SongSelect : MonoBehaviour
 {
     SongList list = new SongList();
     int index;
-    InputAction up, down, confirm, calibrate, options, quit, noFail;
+    int diff;    // chosen difficulty, same position in every song (clamped per song)
+    InputAction left, right, up, down, confirm, calibrate, options, quit, noFail;
     PreviewPlayer preview;
 
 #if UNITY_WEBGL
-    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings    N = no fail";   // a browser tab cannot quit itself
+    const string Hint = "Up/Down = song    Left/Right = difficulty    Enter = play    C = calibrate    O = settings    N = no fail";   // a browser tab cannot quit itself
 #else
-    const string Hint = "Up/Down = choose    Enter = play    C = calibrate    O = settings    N = no fail    Esc = quit";
+    const string Hint = "Up/Down = song    Left/Right = difficulty    Enter = play    C = calibrate    O = settings    N = no fail    Esc = quit";
 #endif
 
     void Awake()
@@ -29,6 +30,7 @@ public class SongSelect : MonoBehaviour
             int found = list.songs.FindIndex(s => s.id == GameSession.Selected.id);
             if (found >= 0) index = found;
         }
+        diff = GameSession.DifficultyIndex;
 
         preview = gameObject.AddComponent<PreviewPlayer>();   // also adds the AudioSource it needs
     }
@@ -45,6 +47,8 @@ public class SongSelect : MonoBehaviour
 
     void OnEnable()
     {
+        left = Make("left", "<Keyboard>/leftArrow", "<Gamepad>/dpad/left");
+        right = Make("right", "<Keyboard>/rightArrow", "<Gamepad>/dpad/right");
         up = Make("up", "<Keyboard>/upArrow", "<Keyboard>/w", "<Gamepad>/dpad/up");
         down = Make("down", "<Keyboard>/downArrow", "<Keyboard>/s", "<Gamepad>/dpad/down");
         confirm = Make("confirm", "<Keyboard>/enter", "<Keyboard>/space", "<Gamepad>/buttonSouth");
@@ -53,6 +57,8 @@ public class SongSelect : MonoBehaviour
         quit = Make("quit", "<Keyboard>/escape");
         noFail = Make("noFail", "<Keyboard>/n");
 
+        left.performed += _ => ChangeDifficulty(-1);
+        right.performed += _ => ChangeDifficulty(1);
         up.performed += _ => Move(-1);
         down.performed += _ => Move(1);
         confirm.performed += _ => Play();
@@ -66,7 +72,7 @@ public class SongSelect : MonoBehaviour
 
     void OnDisable()
     {
-        foreach (var a in new[] { up, down, confirm, calibrate, options, quit, noFail }) { a?.Disable(); a?.Dispose(); }
+        foreach (var a in new[] { left, right, up, down, confirm, calibrate, options, quit, noFail }) { a?.Disable(); a?.Dispose(); }
     }
 
     static InputAction Make(string name, params string[] paths)
@@ -84,11 +90,21 @@ public class SongSelect : MonoBehaviour
         RequestPreview();
     }
 
+    /// Difficulty index to use for a song: the chosen one, or the hardest it has.
+    int DiffFor(SongInfo s) => Mathf.Min(diff, s.Difficulties().Count - 1);
+
+    void ChangeDifficulty(int dir)
+    {
+        if (list.songs.Count == 0) return;
+        int count = list.songs[index].Difficulties().Count;
+        diff = Mathf.Clamp(DiffFor(list.songs[index]) + dir, 0, count - 1);
+    }
+
     void Play()
     {
         if (list.songs.Count == 0) return;
         preview.Stop();
-        GameSession.Selected = list.songs[index];
+        GameSession.Select(list.songs[index], DiffFor(list.songs[index]));
         SceneManager.LoadScene(GameSession.GameScene);
     }
 
@@ -111,10 +127,11 @@ public class SongSelect : MonoBehaviour
         for (int i = 0; i < list.songs.Count; i++)
         {
             var s = list.songs[i];
-            int best = PlayerPrefs.GetInt(GameSession.BestKey(s.id), 0);
+            var d = s.Difficulties()[DiffFor(s)];
+            int best = PlayerPrefs.GetInt(GameSession.BestKey(s.id, d.name), 0);
             GUI.color = i == index ? Color.yellow : Color.white;
             string cursor = i == index ? "> " : "   ";
-            string text = $"{cursor}{s.title} - {s.artist}    Lv {s.level}    {s.bpm:0} BPM    Best {best}";
+            string text = $"{cursor}{s.title} - {s.artist}    {d.Label}    Lv {d.level}    {s.bpm:0} BPM    Best {best}";
             if (GUI.Button(new Rect(40, 110 + i * rowH, Screen.width - 80, rowH - 6f), text, row))
             {
                 if (i == index) Play();
@@ -126,6 +143,20 @@ public class SongSelect : MonoBehaviour
         // Touch / mouse buttons for the keyboard shortcuts.
         float bh = Mathf.Max(50f, Screen.height * 0.08f), bw = (Screen.width - 80f - 60f) / 4f, by = Screen.height - bh * 2.3f;
         var btn = new GUIStyle(GUI.skin.button) { fontSize = 30 };
+
+        // Difficulty buttons for the selected song (only when it has more than one chart).
+        var levels = list.songs[index].Difficulties();
+        if (levels.Count > 1)
+        {
+            float dw = (Screen.width - 80f - 20f * (levels.Count - 1)) / levels.Count, dy = by - bh * 1.3f;
+            for (int i = 0; i < levels.Count; i++)
+            {
+                GUI.color = i == DiffFor(list.songs[index]) ? Color.yellow : Color.white;
+                if (GUI.Button(new Rect(40 + i * (dw + 20f), dy, dw, bh), levels[i].Label, btn)) diff = i;
+            }
+            GUI.color = Color.white;
+        }
+
         if (GUI.Button(new Rect(40, by, bw, bh), "Play", btn)) Play();
         if (GUI.Button(new Rect(40 + bw + 20, by, bw, bh), "Calibrate", btn)) SceneManager.LoadScene(GameSession.CalibrationScene);
         if (GUI.Button(new Rect(40 + (bw + 20) * 2, by, bw, bh), "Settings", btn)) SceneManager.LoadScene(GameSession.SettingsScene);

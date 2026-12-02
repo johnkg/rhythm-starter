@@ -2,13 +2,21 @@
 """
 transcribe: listen to a song file and write a playable RhythmStarter chart, plus optional PDFs.
 
-  python transcribe.py song.mp3                      chart JSON next to the song
-  python transcribe.py song.mp3 --pdf                + chart PDF + melody sheet PDF + melody MIDI
-  python transcribe.py song.mp3 --pdf --project ../..    also adds the song to the game (audio, chart, songs.json)
+  python transcribe.py song.mp3                      four charts next to the song: easy, normal, extreme, impossible
+  python transcribe.py song.mp3 --pdf                + chart PDFs + melody sheet PDF + melody MIDI
+  python transcribe.py song.mp3 --pdf --project ../..    also adds the song to the game (audio, charts, songs.json)
+  python transcribe.py song.mp3 --difficulties easy,normal    only some of them
+  python transcribe.py song.mp3 --single --level 5   one 4-lane chart (the old way), difficulty 1 to 10
+
+Difficulties (the game shows them as a choice per song)
+  easy 4 lanes     one note on most beats, no holds
+  normal 5 lanes   eighth notes, holds
+  extreme 7 lanes  sixteenth notes, holds, some chords
+  impossible 7 lanes  every strong hit, lots of chords
 
 Outputs (named after the song id)
-  <id>.json          chart, same format the game and the recorder use
-  <id>_chart.pdf     the chart on paper: 4 lanes, bottom to top           (--pdf or --chart-pdf)
+  <id>_easy.json ... charts, same format the game and the recorder use (with --single: <id>.json)
+  <id>_<difficulty>_chart.pdf   the chart on paper, bottom to top        (--pdf or --chart-pdf)
   <id>_melody.pdf    main melody as simple sheet music, a draft           (--pdf or --sheet-pdf)
   <id>_melody.mid    the same melody as MIDI, opens in MuseScore          (with the sheet, or --midi)
 
@@ -100,30 +108,57 @@ def run(a, log=print):
     if not tempo.steady and a.snap is None:
         log("  Notes are NOT snapped to the beat. If you know the tempo, pass --bpm (and --offset-ms).")
 
-    notes = rhythm.make_chart(an, tempo, level=a.level, snap=snap, holds=not a.no_holds)
-    notes = chartconvert.shorten_holds(notes, 150)
-    notes, dropped = chartconvert.clean(notes)
-    if not notes:
+    # One chart per difficulty. --single keeps the old behaviour: one 4-lane chart at --level.
+    if a.single:
+        plan = [rhythm.Difficulty(None, 4, a.level, holds=not a.no_holds)]
+    else:
+        names = [n.strip().lower() for n in a.difficulties.split(",") if n.strip()]
+        if not names:
+            raise ValueError("--difficulties is empty. Choose from: %s." % ", ".join(rhythm.DIFFICULTY_NAMES))
+        plan = [rhythm.get_difficulty(n) for n in names]
+        if a.no_holds:
+            for d in plan:
+                d.holds = False
+    charts = []
+    for d in plan:
+        notes = rhythm.make_chart(an, tempo, level=d.level, lanes=d.lanes, snap=snap, holds=d.holds, chords=d.chords)
+        notes = chartconvert.shorten_holds(notes, 150)
+        notes, dropped = chartconvert.clean(notes)
+        if not notes:
+            if a.single or len(plan) == 1:
+                raise ValueError("No notes found. Is the file silent or very quiet?")
+            log("  %s: no notes, skipped" % d.name)
+            continue
+        holds = sum(1 for n in notes if n["duration_ms"] > 0)
+        label = d.name or "chart"
+        log("%s: %d lanes, %d notes (%d holds), level %d, %.1f notes per second" % (
+            label.capitalize(), d.lanes, len(notes), holds, d.level, len(notes) / an.duration))
+        chart_title = title if d.name is None else "%s (%s)" % (title, d.name.capitalize())
+        chart_id = song_id if d.name is None else "%s_%s" % (song_id, d.name)
+        text = chartconvert.to_chart_json(chart_title, d.lanes, notes)
+        path = os.path.join(out_dir, chart_id + ".json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        result["files"].append(path)
+        charts.append({"name": d.name, "lanes": d.lanes, "level": d.level, "id": chart_id, "text": text,
+                       "notes": notes, "file": path})
+    if not charts:
         raise ValueError("No notes found. Is the file silent or very quiet?")
-    holds = sum(1 for n in notes if n["duration_ms"] > 0)
-    log("Chart: %d notes (%d holds), level %d, %.1f notes per second" % (len(notes), holds, a.level, len(notes) / an.duration))
-
-    chart_text = chartconvert.to_chart_json(title, 4, notes)
-    chart_path = os.path.join(out_dir, song_id + ".json")
-    with open(chart_path, "w", encoding="utf-8") as f:
-        f.write(chart_text)
-    result["files"].append(chart_path)
-    result.update(bpm=tempo.bpm, offset=tempo.offset, notes=notes, snapped=snap, steady=tempo.steady, duration=an.duration)
+    main_chart = next((c for c in charts if c["name"] == "normal"), charts[0])
+    result.update(bpm=tempo.bpm, offset=tempo.offset, notes=main_chart["notes"], charts=charts, snapped=snap,
+                  steady=tempo.steady, duration=an.duration)
 
     want_chart_pdf = a.pdf or a.chart_pdf
     want_sheet = a.pdf or a.sheet_pdf
     if want_chart_pdf:
         import chart_pdf
-        p = os.path.join(out_dir, song_id + "_chart.pdf")
-        pages = chart_pdf.write_chart_pdf(p, notes, tempo, an.duration, title, a.artist or "", a.level,
-                                          beats_per_bar=a.beats_per_bar, snapped=snap, source=os.path.basename(src))
-        log("Chart PDF: %d page(s)" % pages)
-        result["files"].append(p)
+        for c in charts:
+            p = os.path.join(out_dir, song_id + ("_chart.pdf" if c["name"] is None else "_%s_chart.pdf" % c["name"]))
+            pages = chart_pdf.write_chart_pdf(p, c["notes"], tempo, an.duration, title, a.artist or "", c["level"],
+                                              lanes=c["lanes"], beats_per_bar=a.beats_per_bar, snapped=snap,
+                                              source=os.path.basename(src))
+            log("Chart PDF%s: %d page(s)" % ("" if c["name"] is None else " (%s)" % c["name"], pages))
+            result["files"].append(p)
 
     if want_sheet or a.midi:
         log("Following the melody (slow part)...")
@@ -149,13 +184,17 @@ def run(a, log=print):
 
     if a.project:
         res = os.path.join(a.project, "Assets", "Resources")
-        game_chart = os.path.join(res, "Charts", song_id + ".json")
-        with open(game_chart, "w", encoding="utf-8") as f:
-            f.write(chart_text)
-        result["files"].append(game_chart)
+        for c in charts:
+            game_chart = os.path.join(res, "Charts", c["id"] + ".json")
+            with open(game_chart, "w", encoding="utf-8") as f:
+                f.write(c["text"])
+            result["files"].append(game_chart)
         entry = {"id": song_id, "title": title, "artist": a.artist or "", "bpm": round(tempo.bpm, 2),
-                 "audio": audio_res, "chart": song_id, "level": a.level,
+                 "audio": audio_res, "chart": main_chart["id"], "level": main_chart["level"],
                  "previewStart": rhythm.preview_start(an, tempo)}
+        if not a.single:
+            entry["difficulties"] = [{"name": c["name"].capitalize(), "chart": c["id"], "level": c["level"],
+                                      "lanes": c["lanes"]} for c in charts]
         added = chartconvert.append_song(os.path.join(res, "songs.json"), entry)
         result["added"] = added
         log("Added to the game: songs.json entry '%s'." % song_id if added else
@@ -170,7 +209,12 @@ def build_parser():
     ap.add_argument("--id", help="song id, used for file names and songs.json (default: from the file name)")
     ap.add_argument("--title")
     ap.add_argument("--artist")
-    ap.add_argument("--level", type=int, default=3, help="difficulty 1 to 10: more notes, faster rhythms (default 3)")
+    ap.add_argument("--difficulties", default=",".join(rhythm.DIFFICULTY_NAMES),
+                    help="charts to make, comma separated (default: all): " + ", ".join(
+                        "%s = %d lanes" % (d.name, d.lanes) for d in rhythm.DIFFICULTIES))
+    ap.add_argument("--single", action="store_true",
+                    help="make one 4-lane chart at --level instead of the difficulties (writes <id>.json)")
+    ap.add_argument("--level", type=int, default=3, help="with --single: difficulty 1 to 10, more notes and faster rhythms (default 3)")
     ap.add_argument("--bpm", type=float, help="tempo if you know it (skips tempo detection)")
     ap.add_argument("--offset-ms", type=float, help="time of a beat in ms if you know it")
     ap.add_argument("--beats-per-bar", type=int, default=4)

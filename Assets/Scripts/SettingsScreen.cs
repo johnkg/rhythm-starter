@@ -7,15 +7,18 @@ using UnityEngine.SceneManagement;
 public class SettingsScreen : MonoBehaviour
 {
     const int RowSpeed = 0, RowAudio = 1, RowVisual = 2, RowPreview = 3, RowTap = 4;
-    const int RowKey0 = 5;                                  // rows 5..8 = 4-lane keys
-    const int RowKey5 = RowKey0 + KeyBindings.Lanes;        // rows 9..13 = 5-lane keys
-    const int RowResetKeys = RowKey5 + KeyBindings.MaxLanes; // 14
-    const int RowCalibrate = RowResetKeys + 1;              // 15
-    const int RowCount = RowCalibrate + 1;
+    const int RowLayout = 5;                               // which key layout the rows below belong to: 4, 5 or 7 lanes
+    const int RowKey0 = 6;                                 // then one row per lane of that layout
+    int LaneCount => KeyBindings.Layouts[layoutIndex];
+    int RowResetKeys => RowKey0 + LaneCount;
+    int RowCalibrate => RowResetKeys + 1;
+    int RowCount => RowCalibrate + 1;
+
+    int layoutIndex;         // index into KeyBindings.Layouts
 
     int row;
     int rebindLane = -1;     // >= 0 while waiting for a key
-    int rebindCount = KeyBindings.Lanes;   // layout being rebound: 4 or 5 lanes
+    int rebindCount = KeyBindings.Lanes;   // layout being rebound: 4, 5 or 7 lanes
     int rebindFrame;         // frame the wait started, so the Enter that opened it is not bound
     InputAction up, down, left, right, confirm, back;
 
@@ -79,6 +82,10 @@ public class SettingsScreen : MonoBehaviour
     {
         switch (row)
         {
+            case RowLayout:
+                layoutIndex = Mathf.Clamp(layoutIndex + dir, 0, KeyBindings.Layouts.Length - 1);
+                row = Mathf.Min(row, RowCount - 1);
+                break;
             case RowSpeed:
                 int speed = Mathf.Clamp(GameSettings.NoteSpeed + dir, GameSettings.MinNoteSpeed, GameSettings.MaxNoteSpeed);
                 PlayerPrefs.SetInt(GameSettings.NoteSpeedKey, speed);
@@ -104,19 +111,13 @@ public class SettingsScreen : MonoBehaviour
 
     void Activate()
     {
-        if (row >= RowKey0 && row < RowKey5)
+        if (row >= RowKey0 && row < RowResetKeys)
         {
             rebindLane = row - RowKey0;
-            rebindCount = KeyBindings.Lanes;
+            rebindCount = LaneCount;
             rebindFrame = Time.frameCount;
         }
-        else if (row >= RowKey5 && row < RowResetKeys)
-        {
-            rebindLane = row - RowKey5;
-            rebindCount = KeyBindings.MaxLanes;
-            rebindFrame = Time.frameCount;
-        }
-        else if (row == RowResetKeys) { KeyBindings.ResetAll(KeyBindings.Lanes); KeyBindings.ResetAll(KeyBindings.MaxLanes); }
+        else if (row == RowResetKeys) KeyBindings.ResetAll(LaneCount);
         else if (row == RowCalibrate) SceneManager.LoadScene(GameSession.CalibrationScene);
     }
 
@@ -133,23 +134,19 @@ public class SettingsScreen : MonoBehaviour
         rows[RowVisual] = $"Visual offset   {GameSettings.VisualOffsetSec * 1000f:+0;-0;0} ms     (raise if notes look late on your screen)";
         rows[RowPreview] = $"Preview volume {GameSettings.PreviewVolume} / {GameSettings.MaxPreviewVolume}     (song select, 0 = off)";
         rows[RowTap] = $"Hit sound volume {GameSettings.TapVolume} / {GameSettings.MaxTapVolume}     (click when you hit a note, 0 = off)";
-        for (int i = 0; i < KeyBindings.Lanes; i++)
+        rows[RowLayout] = $"Lane keys for   {LaneCount} lanes     (Left/Right = 4, 5, 7 lanes: the chart decides which one is used)";
+        for (int i = 0; i < LaneCount; i++)
         {
-            bool waiting = rebindLane == i && rebindCount == KeyBindings.Lanes;
-            rows[RowKey0 + i] = $"4 lanes: lane {i + 1} key     {(waiting ? "press a key... (Esc cancels)" : KeyBindings.KeyLabel(i, KeyBindings.Lanes))}";
+            bool waiting = rebindLane == i && rebindCount == LaneCount;
+            rows[RowKey0 + i] = $"Lane {i + 1} key     {(waiting ? "press a key... (Esc cancels)" : KeyBindings.KeyLabel(i, LaneCount))}";
         }
-        for (int i = 0; i < KeyBindings.MaxLanes; i++)
-        {
-            bool waiting = rebindLane == i && rebindCount == KeyBindings.MaxLanes;
-            rows[RowKey5 + i] = $"5 lanes: lane {i + 1} key     {(waiting ? "press a key... (Esc cancels)" : KeyBindings.KeyLabel(i, KeyBindings.MaxLanes))}";
-        }
-        rows[RowResetKeys] = "Reset lane keys to default (D F J K, and D F Space J K)";
+        rows[RowResetKeys] = $"Reset {LaneCount} lane keys to {KeyBindings.DefaultsText(LaneCount)}";
         rows[RowCalibrate] = "Calibrate audio  >";
 
         for (int i = 0; i < rows.Length; i++)
         {
             GUI.color = i == row ? Color.yellow : Color.white;
-            GUI.Label(new Rect(40, 100 + i * 48, 1800, 48), (i == row ? "> " : "   ") + rows[i], line);
+            GUI.Label(new Rect(40, 90 + i * 44, 1800, 44), (i == row ? "> " : "   ") + rows[i], line);
         }
         GUI.color = Color.white;
 

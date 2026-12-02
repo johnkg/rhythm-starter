@@ -19,6 +19,6 @@ public class GameBootstrap : MonoBehaviour
             Debug.LogWarning($"Audio not found: Resources/{song.audio}. Running silent.");
 
         conductor.SetClip(clip);
-        spawner.SetChart(song.chart);
+        spawner.SetChart(GameSession.ChartName);
     }
 }

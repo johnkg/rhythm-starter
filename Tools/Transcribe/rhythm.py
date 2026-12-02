@@ -173,6 +173,34 @@ def level_density(level):
     return 0.8 + 0.6 * (max(1, min(10, level)) - 1)
 
 
+class Difficulty:
+    """One chart to make from a song: name, lane count and how dense."""
+    def __init__(self, name, lanes, level, holds=True, chords=None):
+        self.name = name
+        self.lanes = lanes
+        self.level = level
+        self.holds = holds
+        self.chords = chords        # share of the strongest notes that get a second note at the same time (None = by level)
+
+
+# Easy: 4 lanes, one note on most beats, no holds. Normal: 5 lanes, eighth notes, holds.
+# Extreme: 7 lanes, sixteenths, some chords. Impossible: 7 lanes, as many notes as the song has hits, lots of chords.
+DIFFICULTIES = [
+    Difficulty("easy", 4, 2, holds=False, chords=0.0),
+    Difficulty("normal", 5, 4, holds=True, chords=0.0),
+    Difficulty("extreme", 7, 7, holds=True, chords=0.10),
+    Difficulty("impossible", 7, 10, holds=True, chords=0.25),
+]
+DIFFICULTY_NAMES = [d.name for d in DIFFICULTIES]
+
+
+def get_difficulty(name):
+    for d in DIFFICULTIES:
+        if d.name == name:
+            return d
+    raise ValueError("Unknown difficulty '%s'. Choose from: %s." % (name, ", ".join(DIFFICULTY_NAMES)))
+
+
 def _centroid(an, frame):
     a, b = max(0, frame - 2), min(len(an.band_flux), frame + 3)
     w = an.band_flux[a:b].sum(axis=0)
@@ -180,7 +208,7 @@ def _centroid(an, frame):
     return float((w * np.arange(N_BANDS)).sum() / s) if s > 0 else N_BANDS / 2.0
 
 
-def make_chart(an, tempo, level=3, lanes=4, snap=None, holds=True, start_sec=0.5):
+def make_chart(an, tempo, level=3, lanes=4, snap=None, holds=True, start_sec=0.5, chords=None):
     """Returns notes: list of {time_ms, lane, duration_ms}, sorted. snap None = snap when the tempo is steady."""
     if snap is None:
         snap = tempo.steady
@@ -275,13 +303,15 @@ def make_chart(an, tempo, level=3, lanes=4, snap=None, holds=True, start_sec=0.5
             if length >= beat:
                 n["duration_ms"] = int(round(length * 1000))
 
-    if level >= 7 and lanes >= 4:                       # some double notes on strong beats
-        strong = np.quantile([n["_s"] for n in notes], 0.88)
+    if chords is None:
+        chords = 0.12 if level >= 7 else 0.0
+    if chords > 0 and lanes >= 4 and notes:             # double notes on the strongest hits
+        strong = np.quantile([n["_s"] for n in notes], 1.0 - chords)
         extra = []
         for n in notes:
             on_beat = n["_slot"] is None or n["_slot"] % 4 == 0
-            if n["_s"] >= strong and on_beat and n["duration_ms"] == 0:
-                extra.append({"time_ms": n["time_ms"], "lane": (n["lane"] + 2) % lanes, "duration_ms": 0})
+            if n["_s"] >= strong and (on_beat or chords > 0.15) and n["duration_ms"] == 0:
+                extra.append({"time_ms": n["time_ms"], "lane": (n["lane"] + lanes // 2) % lanes, "duration_ms": 0})
         notes += extra
 
     for n in notes:

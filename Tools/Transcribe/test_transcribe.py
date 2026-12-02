@@ -130,6 +130,41 @@ class ChartTests(unittest.TestCase):
         for n in notes:
             self.assertLess(abs(_wrap(n["time_ms"] / 1000.0 - 0.4, 0.5)) * 1000, 12.0)
 
+    def test_difficulty_presets(self):
+        lanes = {d.name: d.lanes for d in rhythm.DIFFICULTIES}
+        self.assertEqual(lanes, {"easy": 4, "normal": 5, "extreme": 7, "impossible": 7})
+        self.assertEqual(rhythm.get_difficulty("Extreme".lower()).lanes, 7)
+        with self.assertRaises(ValueError):
+            rhythm.get_difficulty("hard")
+
+    def test_every_difficulty_uses_its_lanes_and_gets_harder(self):
+        import chartconvert
+        counts = []
+        for d in rhythm.DIFFICULTIES:
+            notes = rhythm.make_chart(self.an, self.tempo, level=d.level, lanes=d.lanes, holds=d.holds, chords=d.chords)
+            notes, _ = chartconvert.clean(notes)
+            used = np.bincount([n["lane"] for n in notes], minlength=d.lanes)
+            self.assertEqual(len(used), d.lanes, d.name)                 # no lane beyond the count
+            self.assertTrue((used > 0).all(), "%s uses every lane: %s" % (d.name, used))
+            self.assertEqual(notes, sorted(notes, key=lambda n: (n["time_ms"], n["lane"])))
+            counts.append(len(notes))
+        self.assertEqual(counts, sorted(counts), counts)                  # easy < normal < extreme < impossible
+        self.assertEqual(len(set(counts)), 4, counts)
+
+    def test_easy_has_no_holds_and_impossible_has_chords(self):
+        easy = rhythm.get_difficulty("easy")
+        notes = rhythm.make_chart(self.an, self.tempo, level=easy.level, lanes=easy.lanes, holds=easy.holds, chords=easy.chords)
+        self.assertTrue(all(n["duration_ms"] == 0 for n in notes))
+        def chord_count(name):
+            d = rhythm.get_difficulty(name)
+            ns = rhythm.make_chart(self.an, self.tempo, level=d.level, lanes=d.lanes, holds=d.holds, chords=d.chords)
+            times = [n["time_ms"] for n in ns]
+            return len(times) - len(set(times))
+        self.assertEqual(chord_count("easy"), 0)
+        self.assertEqual(chord_count("normal"), 0)
+        self.assertGreater(chord_count("impossible"), chord_count("extreme"))
+        self.assertGreater(chord_count("extreme"), 0)
+
     def test_no_fast_repeats_in_one_lane(self):
         import chartconvert
         notes = rhythm.make_chart(self.an, self.tempo, level=9)
@@ -293,7 +328,7 @@ class EndToEndTests(unittest.TestCase):
 
     def test_wav_to_chart(self):
         out = os.path.join(self.d, "out")
-        r = transcribe.run(self._args(self.wav, "--out", out, "--level", "4"), log=lambda s: None)
+        r = transcribe.run(self._args(self.wav, "--out", out, "--single", "--level", "4"), log=lambda s: None)
         self.assertEqual(r["id"], "my_test_song")
         chart = _json(os.path.join(out, "my_test_song.json"))
         self.assertEqual(chart["lanes"], 4)
@@ -305,10 +340,59 @@ class EndToEndTests(unittest.TestCase):
         self.assertAlmostEqual(r["bpm"], 128.0, delta=0.1)
         self.assertEqual(os.listdir(out), ["my_test_song.json"])      # no PDFs unless asked
 
+    def test_default_makes_four_difficulties(self):
+        out = os.path.join(self.d, "out")
+        r = transcribe.run(self._args(self.wav, "--out", out), log=lambda s: None)
+        self.assertEqual(sorted(os.listdir(out)), ["my_test_song_easy.json", "my_test_song_extreme.json",
+                                                    "my_test_song_impossible.json", "my_test_song_normal.json"])
+        sizes = {}
+        for name, lanes in (("easy", 4), ("normal", 5), ("extreme", 7), ("impossible", 7)):
+            chart = _json(os.path.join(out, "my_test_song_%s.json" % name))
+            self.assertEqual(chart["lanes"], lanes, name)
+            self.assertEqual(chart["title"], "My Test-Song (%s)" % name.capitalize())
+            self.assertTrue(all(0 <= n["lane"] < lanes for n in chart["notes"]), name)
+            sizes[name] = len(chart["notes"])
+        self.assertTrue(sizes["easy"] < sizes["normal"] < sizes["extreme"] < sizes["impossible"], sizes)
+        self.assertEqual([c["name"] for c in r["charts"]], ["easy", "normal", "extreme", "impossible"])
+
+    def test_pick_some_difficulties(self):
+        out = os.path.join(self.d, "out")
+        transcribe.run(self._args(self.wav, "--out", out, "--difficulties", "Easy, extreme"), log=lambda s: None)
+        self.assertEqual(sorted(os.listdir(out)), ["my_test_song_easy.json", "my_test_song_extreme.json"])
+        with self.assertRaises(ValueError):
+            transcribe.run(self._args(self.wav, "--out", out, "--difficulties", "easy,hard"), log=lambda s: None)
+
+    @unittest.skipUnless(HAVE_PDF, "reportlab not installed")
+    def test_chart_pdf_per_difficulty(self):
+        out = os.path.join(self.d, "out")
+        transcribe.run(self._args(self.wav, "--out", out, "--difficulties", "easy,extreme", "--chart-pdf"), log=lambda s: None)
+        self.assertEqual(sorted(os.listdir(out)), ["my_test_song_easy.json", "my_test_song_easy_chart.pdf",
+                                                    "my_test_song_extreme.json", "my_test_song_extreme_chart.pdf"])
+
+    @unittest.skipUnless(_has_encoder("libmp3lame") and _has_encoder("libvorbis"), "ffmpeg with mp3 and ogg needed")
+    def test_project_gets_difficulties(self):
+        mp3 = os.path.join(self.d, "song two.mp3")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", self.wav, "-c:a", "libmp3lame", "-b:a", "160k", mp3], check=True)
+        proj = os.path.join(self.d, "proj")
+        res = os.path.join(proj, "Assets", "Resources")
+        os.makedirs(res)
+        with open(os.path.join(res, "songs.json"), "w") as f:
+            json.dump({"songs": []}, f)
+        out = os.path.join(self.d, "out")
+        r = transcribe.run(self._args(mp3, "--out", out, "--project", proj, "--title", "Song Two"), log=lambda s: None)
+        for name in ("easy", "normal", "extreme", "impossible"):
+            self.assertTrue(os.path.exists(os.path.join(res, "Charts", "song_two_%s.json" % name)), name)
+        e = _json(os.path.join(res, "songs.json"))["songs"][0]
+        self.assertEqual(e["chart"], "song_two_normal")              # old readers fall back to normal
+        self.assertEqual(e["level"], 4)
+        self.assertEqual([(d["name"], d["chart"], d["level"], d["lanes"]) for d in e["difficulties"]],
+                         [("Easy", "song_two_easy", 2, 4), ("Normal", "song_two_normal", 4, 5),
+                          ("Extreme", "song_two_extreme", 7, 7), ("Impossible", "song_two_impossible", 10, 7)])
+
     @unittest.skipUnless(HAVE_PDF, "reportlab not installed")
     def test_pdf_option_writes_both(self):
         out = os.path.join(self.d, "out")
-        transcribe.run(self._args(self.wav, "--out", out, "--pdf"), log=lambda s: None)
+        transcribe.run(self._args(self.wav, "--out", out, "--single", "--pdf"), log=lambda s: None)
         self.assertEqual(sorted(os.listdir(out)), ["my_test_song.json", "my_test_song_chart.pdf",
                                                     "my_test_song_melody.mid", "my_test_song_melody.pdf"])
 
@@ -322,7 +406,7 @@ class EndToEndTests(unittest.TestCase):
         with open(os.path.join(res, "songs.json"), "w") as f:
             json.dump({"songs": [{"id": "demo", "title": "Demo"}]}, f)
         out = os.path.join(self.d, "out")
-        a = self._args(mp3, "--out", out, "--project", proj, "--title", "Song One", "--artist", "Me", "--level", "6")
+        a = self._args(mp3, "--out", out, "--project", proj, "--title", "Song One", "--artist", "Me", "--single", "--level", "6")
         r = transcribe.run(a, log=lambda s: None)
         self.assertTrue(r["added"])
         self.assertAlmostEqual(r["bpm"], 128.0, delta=0.1)

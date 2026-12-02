@@ -1,6 +1,6 @@
 # RhythmStarter
 
-Unity rhythm game. 4 or 5 lanes (chart decides), tap + hold notes, life gauge. Steam first, Switch possibly later.
+Unity rhythm game. 4, 5 or 7 lanes (chart decides), tap + hold notes, life gauge, difficulties per song. Steam first, Switch possibly later.
 The owner tests it as a **WebGL web app**, and ships to Steam. One codebase, both targets. Keep every change working on both.
 Owner is a .NET dev (C# is home turf). Keep answers terse.
 
@@ -13,10 +13,11 @@ Built: audio-clock sync (Conductor), judging with input event timestamps (Judge)
 chart recorder, song select with previews, settings (note speed, audio/visual offset, rebindable keys,
 volumes), pause with countdown, results with rank and best score, hit effects, tap sound,
 one-click scene builder (menu Rhythm > Build Starter Scenes), chart converter (.osu, .csv),
-song transcriber (audio file to chart JSON, chart PDF, melody sheet PDF, MIDI).
+song transcriber (audio file to four difficulty chart JSONs, chart PDF, melody sheet PDF, MIDI).
 Web timing work in progress: `SmoothClock` + `AudioTimeline` (audio position mode on WebGL) are in and tested;
 JS key timestamps and note pooling are not built yet. Touch controls (`TouchControls`, finger events with timestamps) and hit stats / F3 overlay (`HitStats`, `TimingOverlay`) are in, untested on a real device.
-Life gauge + fail (`LifeGauge`, No Fail option), 5-lane charts (`KeyBindings` layouts, `LaneStyle`), runtime `Playfield` visuals are in, untested in Unity.
+Life gauge + fail (`LifeGauge`, No Fail option), 4/5/7-lane charts (`KeyBindings` layouts, `LaneStyle`), runtime `Playfield` visuals, difficulties per song (`SongInfo.difficulties`; Easy 4K, Normal 5K, Extreme and Impossible 7K) are in, untested in Unity.
+Transcriber makes all four difficulties by default (`rhythm.DIFFICULTIES`).
 All UI is throwaway IMGUI.
 
 ## Build and deploy (how to test without a Unity editor)
@@ -62,7 +63,7 @@ in the stubs, add it there (fake, minimal). Stubs prove compile-level correctnes
 - Visual offset moves the picture only. Judging uses real song time.
 - Settings live in `GameSettings` / `KeyBindings` (PlayerPrefs). Read once per scene, do not poll per frame.
 - Charts and songs load from `Resources`, input goes through Input System actions. Keeps the Switch port possible.
-- Lane count comes from the chart (`lanes`, 4 or 5). Never assume 4 in runtime code: use `spawner.Lanes.Length`; key layout via `KeyBindings.ForLane(lane, laneCount)`.
+- Lane count comes from the chart (`lanes`, 4, 5 or 7). Never assume 4 in runtime code: use `spawner.Lanes.Length`; key layout via `KeyBindings.ForLane(lane, laneCount)`.
 - Chart JSON: `{time_ms, lane, type, duration_ms}`. `duration_ms` > 0 = hold. Converter output must match what `ChartRecorder` writes.
 - New game logic should come with a test in `Tools/LogicTests/` when it can be tested without Unity.
 

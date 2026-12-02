@@ -241,7 +241,7 @@ def main(argv=None):
     ap.add_argument("-o", "--output", help="output .json (default: next to input)")
     ap.add_argument("--format", choices=["osu", "csv"], help="force input format (default: by extension)")
     ap.add_argument("--fold", action="store_true", help="squash charts with more lanes than the target (5K/6K/7K into 4)")
-    ap.add_argument("--lanes", type=int, choices=[4, 5], default=TARGET_LANES, help="lane count of the game chart: 4 (default) or 5")
+    ap.add_argument("--lanes", type=int, choices=[4, 5, 7], default=TARGET_LANES, help="lane count of the game chart: 4 (default), 5 or 7")
     ap.add_argument("--offset-ms", type=int, default=0, help="shift every note by this many ms (can be negative)")
     ap.add_argument("--min-hold-ms", type=int, default=150, help="holds shorter than this become taps (default 150)")
     ap.add_argument("--min-gap-ms", type=int, default=30, help="min gap between notes in one lane (default 30)")

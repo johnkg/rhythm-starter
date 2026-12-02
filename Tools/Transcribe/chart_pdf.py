@@ -5,7 +5,14 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-LANE_COLORS = ["#2f6fdb", "#e0892b", "#e0892b", "#2f6fdb"]
+LANE_COLORS = ["#2f6fdb", "#e0892b", "#e0892b", "#2f6fdb"]          # 4 lanes: outer blue, inner orange
+
+
+def lane_color(lane, lanes):
+    """Hex colour of a lane in the PDF. 7 lanes: white-ish/blue/yellow centre like the game, otherwise outer/inner pairs."""
+    if lanes == 7:
+        return "#c3a400" if lane == 3 else "#2f6fdb" if lane in (1, 5) else "#6b7380"
+    return LANE_COLORS[0] if lane in (0, lanes - 1) else LANE_COLORS[1]
 HOLD_ALPHA = 0.45
 COLS_PER_PAGE = 6
 BARS_PER_COL = 4
@@ -50,7 +57,7 @@ def write_chart_pdf(path, notes, tempo, duration, title, artist="", level=1, lan
             c.drawString(margin, top - 32, line)
             c.setFillColor(colors.HexColor("#555555"))
             c.setFont("Helvetica", 8)
-            how = "Read each column bottom to top, columns left to right. Lanes 1 to 4, left to right. Box = tap, long bar = hold."
+            how = "Read each column bottom to top, columns left to right. Lanes 1 to %d, left to right. Box = tap, long bar = hold." % lanes
             if not snapped:
                 how += "  Tempo not steady: notes are not snapped to the beat, bar lines are a rough guide."
             c.drawString(margin, top - 45, how)
@@ -105,7 +112,7 @@ def write_chart_pdf(path, notes, tempo, duration, title, artist="", level=1, lan
                     continue
                 lane = min(lanes - 1, max(0, n["lane"]))
                 x = x0 + lane * lane_w
-                col_color = colors.HexColor(LANE_COLORS[lane % len(LANE_COLORS)])
+                col_color = colors.HexColor(lane_color(lane, lanes))
                 if n["duration_ms"] > 0:
                     ya, yb = y_of(max(t, t0), col), y_of(min(e, t1), col)
                     c.setFillColor(col_color)

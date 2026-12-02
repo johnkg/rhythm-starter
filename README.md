@@ -45,11 +45,12 @@ Songs without an audio file stay silent. Volume is in Settings (0 = off).
 - `LifeGaugeHud` (assign Judge + NoteSpawner + Camera): life bar left of the lanes
 
 The menu also adds lane strips and a hit line at y = -3, and a camera sized to fit.
-Play keys: **D F J K** for 4-lane charts, **D F Space J K** for 5-lane charts (both rebindable in Settings), or gamepad d-pad / face buttons
-(5 lanes: shoulder buttons = centre lane). Esc = pause.
+Play keys: **D F J K** for 4-lane charts, **D F Space J K** for 5-lane charts, **S D F Space J K L** for 7-lane charts
+(all rebindable in Settings), or gamepad d-pad / face buttons (5 lanes: shoulders = centre lane; 7 lanes: shoulders = outer lanes,
+triggers = centre). Esc = pause.
 The lane count comes from `"lanes"` in the chart JSON. Playfield, colours, key layout and touch all follow it.
 Playfield (lane strips, dividers, hit line) is built at runtime by `Playfield`, not in the scene. It also widens the camera if the lanes do not fit.
-Note colours: `LaneStyle` (4 lanes pink/cyan, 5 lanes green/red/yellow/blue/orange).
+Note colours: `LaneStyle` (4 lanes pink/cyan, 5 lanes green/red/yellow/blue/orange, 7 lanes white/blue with a yellow centre).
 Pressing Play directly in the Game scene works: no song picked = chart `demo`, silent.
 
 **Calibration**: empty GameObject, `AudioSource` (no clip) + `CalibrationScreen`.
@@ -102,6 +103,19 @@ Pausing mid-hold drops that hold (no free pass). Pause is refused during the lea
 - Result includes audio output latency. Bluetooth headphones = big offset. Let player redo any time.
 - Fixes audio side. Display lag is the Visual offset setting.
 - Spread over ~50 ms = uneven taps, retry.
+
+## Difficulties
+A song in `songs.json` can list several charts. The player picks one with Left/Right (or the buttons) on song select:
+```
+{ "id": "x", "title": "...", "chart": "x_normal", "level": 4, ... ,
+  "difficulties": [
+    { "name": "Easy",       "chart": "x_easy",       "level": 2,  "lanes": 4 },
+    { "name": "Normal",     "chart": "x_normal",     "level": 4,  "lanes": 5 },
+    { "name": "Extreme",    "chart": "x_extreme",    "level": 7,  "lanes": 7 },
+    { "name": "Impossible", "chart": "x_impossible", "level": 10, "lanes": 7 } ] }
+```
+`lanes` is only for the label, the chart file decides. Best scores are kept per song and difficulty (a song without `difficulties` keeps its old key).
+Do not rename a difficulty later: the name is part of the saved best score key.
 
 ## Adding a song
 
@@ -158,7 +172,7 @@ python Tools/ChartConvert/chartconvert.py notes.csv -o out.json --title "My Song
 
 - **.osu**: osu!mania beatmaps. Taps and holds, BPM, title and artist are read. 4K works as is.
   5K / 7K etc need `--fold` (squashes to 4 lanes, drops notes that collide).
-  `--lanes 5` makes a 5-lane chart: a 5K source passes through, 6K+ folds down with `--fold`, a 4K source cannot be widened.
+  `--lanes 5` or `--lanes 7` makes a 5 / 7 lane chart: a source with that many keys passes through, more keys fold down with `--fold`, fewer cannot be widened.
   The recorder and the transcriber still make 4-lane charts.
 - **.csv**: `time_ms,lane[,duration_ms]` per line, lane 0-based, `#` comments, header optional.
   Handy for typing a chart in a spreadsheet. See `Tools/ChartConvert/samples/`.
@@ -176,13 +190,24 @@ python Tools/ChartConvert/chartconvert.py notes.csv -o out.json --title "My Song
 
 ```
 cd Tools/Transcribe
-python3 transcribe.py song.mp3                          # chart JSON next to the song
-python3 transcribe.py song.mp3 --pdf                    # + chart PDF + melody sheet PDF + melody MIDI
-python3 transcribe.py song.mp3 --pdf --project ../.. --title "My Song" --artist "Me" --level 4
+python3 transcribe.py song.mp3                          # four charts, one per difficulty, next to the song
+python3 transcribe.py song.mp3 --pdf                    # + chart PDFs + melody sheet PDF + melody MIDI
+python3 transcribe.py song.mp3 --pdf --project ../.. --title "My Song" --artist "Me"
+python3 transcribe.py song.mp3 --difficulties easy,normal      # only some of them
+python3 transcribe.py song.mp3 --single --level 4              # the old way: one 4-lane chart
 ```
 
-`--project` adds the song to the game: audio to `Assets/Resources/Audio/<id>.ogg`, chart to
-`Assets/Resources/Charts/<id>.json`, entry appended to `songs.json` (BPM and preview start filled in).
+Difficulties, made from the same analysis (the game lets you pick one per song, left/right on song select):
+
+| Difficulty | Lanes | What |
+|---|---|---|
+| `easy` | 4 | one note on most beats, no holds |
+| `normal` | 5 | eighth notes, holds |
+| `extreme` | 7 | sixteenth notes, holds, some chords |
+| `impossible` | 7 | every strong hit, lots of chords |
+
+`--project` adds the song to the game: audio to `Assets/Resources/Audio/<id>.ogg`, charts to
+`Assets/Resources/Charts/<id>_<difficulty>.json`, entry appended to `songs.json` with a `difficulties` list (BPM and preview start filled in).
 The audio is converted to ogg first and the chart is timed against that file, so the game plays the same
 samples the tool measured (`--audio-format keep` copies the file as it is).
 
@@ -190,18 +215,18 @@ Outputs, named after the song id:
 
 | File | What |
 |---|---|
-| `<id>.json` | chart, same format as the recorder and the converter |
-| `<id>_chart.pdf` | the chart on paper: 4 lanes, read bottom to top, bar numbers and times |
+| `<id>_easy.json` ... `<id>_impossible.json` | charts, same format as the recorder and the converter (`--single`: `<id>.json`) |
+| `<id>_<difficulty>_chart.pdf` | each chart on paper: read bottom to top, bar numbers and times |
 | `<id>_melody.pdf` | main melody as simple sheet music. A draft |
 | `<id>_melody.mid` | the same melody as MIDI. Open in MuseScore (free) for a clean, editable score |
 
-Useful options: `--level 1..10` (note density: 1-2 beats only, 3-5 eighth notes, 6+ sixteenths, 7+ some double notes),
+Useful options: `--difficulties`, `--single --level 1..10` (note density: 1-2 beats only, 3-5 eighth notes, 6+ sixteenths, 7+ some double notes),
 `--bpm` and `--offset-ms` if you know them, `--no-holds`, `--snap` / `--no-snap`, `--sheet-grid 16`,
 `--melody-low C3 --melody-high C6` (where to look for the melody), `--chart-pdf` / `--sheet-pdf` for one PDF only.
 
 What to expect:
 
-- **Chart**: finds the tempo, the beat and the strong hits. Low sounds go left, high sounds go right. Assumes a
+- **Chart**: finds the tempo, the beat and the strong hits. Low sounds go left, high sounds go right (in every lane count). Assumes a
   steady tempo (most studio music). If the tempo wanders (live recording, classical) it says so and keeps the raw
   hit times without snapping. Fast songs can come out at half tempo (174 read as 87): notes still land on the
   beat, pass `--bpm 174` to fix bar lines and the sheet. Always play the chart and fix it with the recorder or by hand.
@@ -219,7 +244,7 @@ Only use songs you have the rights to use.
   the song stops and a fail screen (rank F) shows Retry / Song select. About 14 misses in a row from the start value fail a song.
 - No Fail: song select, key **N** or the No Fail button. The gauge still moves but never fails. Best score is not saved for No Fail or failed runs.
 - Logic and numbers: `LifeGauge` (tested). Numbers are a first guess, tune by feel.
-- `demo5` in song select is a 5-lane test song (silent, no audio file).
+- The demo song has three difficulties to try every lane count: Easy 4K, Normal 5K, Extreme 7K (silent, no audio file).
 
 ## Results
 

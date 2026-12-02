@@ -39,11 +39,24 @@ static class KeyBindingTests
         // 5-lane layout: own defaults, own saved keys, 4-lane keys untouched.
         Check("5 defaults", string.Join(",", new[] { KeyBindings.KeyName(0, 5), KeyBindings.KeyName(1, 5), KeyBindings.KeyName(2, 5), KeyBindings.KeyName(3, 5), KeyBindings.KeyName(4, 5) }), "d,f,space,j,k");
         Check("layout for 5", KeyBindings.LayoutFor(5), 5);
-        Check("layout for 4/7/3 falls back to 4", KeyBindings.LayoutFor(4) + "" + KeyBindings.LayoutFor(7) + KeyBindings.LayoutFor(3), "444");
+        Check("layout for 4/3/6 falls back to 4", KeyBindings.LayoutFor(4) + "" + KeyBindings.LayoutFor(3) + KeyBindings.LayoutFor(6), "444");
+        Check("layout for 7", KeyBindings.LayoutFor(7), 7);
         Check("5-lane centre bindings", string.Join(",", KeyBindings.ForLane(2, 5)), "<Keyboard>/space,<Gamepad>/leftShoulder,<Gamepad>/rightShoulder");
         Check("5-lane last bindings", string.Join(",", KeyBindings.ForLane(4, 5)), "<Keyboard>/k,<Gamepad>/dpad/right,<Gamepad>/buttonEast");
         Check("4-lane has no lane 4", KeyBindings.ForLane(4, 4).Length, 0);
-        Check("extra lanes of a 7 lane chart get no keys", KeyBindings.ForLane(6, 7).Length, 0);
+        Check("extra lanes of a 6 lane chart get no keys", KeyBindings.ForLane(6, 6).Length, 0);
+        // 7-lane layout (o2jam style): S D F Space J K L
+        string k7 = ""; for (int i = 0; i < 7; i++) k7 += KeyBindings.KeyName(i, 7) + ",";
+        Check("7 defaults", k7, "s,d,f,space,j,k,l,");
+        Check("7-lane centre bindings", string.Join(",", KeyBindings.ForLane(3, 7)), "<Keyboard>/space,<Gamepad>/leftTrigger,<Gamepad>/rightTrigger");
+        Check("7-lane outer bindings", string.Join(",", KeyBindings.ForLane(0, 7)) + "|" + string.Join(",", KeyBindings.ForLane(6, 7)), "<Keyboard>/s,<Gamepad>/leftShoulder|<Keyboard>/l,<Gamepad>/rightShoulder");
+        Check("7-lane has no lane 7", KeyBindings.ForLane(7, 7).Length, 0);
+        KeyBindings.SetKey(0, "d", 7);   // d is lane 1's key: swap
+        Check("7-lane swap", KeyBindings.KeyName(0, 7) + KeyBindings.KeyName(1, 7), "ds");
+        KeyBindings.ResetAll(7);
+        Check("7-lane reset", KeyBindings.KeyName(0, 7) + KeyBindings.KeyName(1, 7), "sd");
+        Check("5 and 4 untouched by 7", KeyBindings.KeyName(0, 5) + KeyBindings.KeyName(0, 4), "dd");
+        Check("defaults text", KeyBindings.DefaultsText(7) + "|" + KeyBindings.DefaultsText(4), "S D F SPACE J K L|D F J K");
         KeyBindings.SetKey(2, "a", 5);
         Check("5-lane rebind", KeyBindings.KeyName(2, 5), "a");
         Check("4-lane unaffected by 5-lane rebind", Keys(), "dfjk");

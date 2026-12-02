@@ -8,17 +8,27 @@
       "audio": "Audio/demo",
       "chart": "demo",
       "level": 1,
-      "previewStart": 0
-    },
-    {
-      "id": "demo5",
-      "title": "Demo Song (5 lanes)",
-      "artist": "Placeholder",
-      "bpm": 120,
-      "audio": "Audio/demo",
-      "chart": "demo5",
-      "level": 2,
-      "previewStart": 0
+      "previewStart": 0,
+      "difficulties": [
+        {
+          "name": "Easy",
+          "chart": "demo",
+          "level": 1,
+          "lanes": 4
+        },
+        {
+          "name": "Normal",
+          "chart": "demo5",
+          "level": 2,
+          "lanes": 5
+        },
+        {
+          "name": "Extreme",
+          "chart": "demo7",
+          "level": 4,
+          "lanes": 7
+        }
+      ]
     }
   ]
 }

@@ -63,7 +63,7 @@ namespace UnityEngine
         public const float PI = 3.14159f;
         public static float Max(float a,float b){return a>b?a:b;} public static int Max(int a,int b){return a>b?a:b;}
         public static float Clamp(float v,float a,float b){return v<a?a:(v>b?b:v);} public static int Clamp(int v,int a,int b){return v<a?a:(v>b?b:v);} public static int CeilToInt(float f){return (int)Math.Ceiling(f);}
-        public static float Abs(float a){return a<0?-a:a;} public static float Round(float a){return (float)Math.Round(a);} public static float Clamp01(float a){return a<0?0:(a>1?1:a);} public static float Min(float a,float b){return a<b?a:b;}
+        public static float Abs(float a){return a<0?-a:a;} public static float Round(float a){return (float)Math.Round(a);} public static float Clamp01(float a){return a<0?0:(a>1?1:a);} public static float Min(float a,float b){return a<b?a:b;} public static int Min(int a,int b){return a<b?a:b;}
         public static int RoundToInt(float a){return (int)a;} public static float Sin(float a){return (float)Math.Sin(a);} public static float Exp(float a){return (float)Math.Exp(a);} public static float Sqrt(float a){return (float)Math.Sqrt(a);}
     }
     public enum FontStyle { Normal, Bold }
